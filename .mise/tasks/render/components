@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Render each folder in place from gsuquet/infra at the commit of its source file, with infra's own render and tools"
+#MISE description="Render each folder in place from gsuquet/infra at the commit of its source file, with infra's own render and tools, after checking that every source commit is on infra main"
 #MISE dir="{{config_root}}"
 #USAGE arg "[folder]..." help="clusters/<cluster>/<component> folders to render (none: nothing to do)" var=#true
 set -euo pipefail
@@ -10,6 +10,7 @@ source .mise/tasks/_lib/common.sh
 require git mise
 
 infra_repository=https://github.com/gsuquet/infra.git
+infra_branch=main
 repository_root="$PWD"
 
 if [ "$#" -eq 0 ]; then
@@ -28,6 +29,17 @@ commit_named_by_the_source_file_of() {
   printf '%s\n' "$commit"
 }
 
+fetch_the_commit_history_of_infra_main() {
+  log_info "Fetching the commit history of $infra_repository $infra_branch"
+  git init --quiet --bare "$infra_main_history"
+  git -C "$infra_main_history" remote add origin "$infra_repository"
+  git -C "$infra_main_history" fetch --quiet --filter=tree:0 origin "refs/heads/$infra_branch:refs/heads/$infra_branch" >&2
+}
+
+is_on_infra_main() {
+  git -C "$infra_main_history" merge-base --is-ancestor "$1" "$infra_branch" 2> /dev/null
+}
+
 infra_checkout_with_its_tools_at() {
   local commit="$1" checkout="$work/infra-$1"
   if [ ! -d "$checkout" ]; then
@@ -40,8 +52,16 @@ infra_checkout_with_its_tools_at() {
   printf '%s\n' "$checkout"
 }
 
+infra_main_history="$work/infra-main.git"
+fetch_the_commit_history_of_infra_main
 for folder in "$@"; do
   is_a_component_folder "$folder" || fail "'$folder' is not a clusters/<cluster>/<component> folder"
+  commit="$(commit_named_by_the_source_file_of "$folder")"
+  is_on_infra_main "$commit" \
+    || fail "$folder/source names $commit, which is not on gsuquet/infra $infra_branch: promote only merged infra commits, with 'mise run promote' in infra"
+done
+
+for folder in "$@"; do
   commit="$(commit_named_by_the_source_file_of "$folder")"
   infra="$(infra_checkout_with_its_tools_at "$commit")"
   (cd "$infra" && MISE_TRUSTED_CONFIG_PATHS="$infra" mise run manifests:render \

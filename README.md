@@ -60,19 +60,17 @@ cat clusters/loc-kind-01/argo-cd/source
 
 ### Run gitops-platform
 
-1. Open a pull request that changes one `source` file, until `mise run promote` exists in infra:
+1. From your infra clone, open a pull request that changes one `source` file to a commit of infra `main`, by
+   default its tip (`--to <commit>` picks another one, `--dry-run` prints the branch and the commit only):
 
     ```sh
-    git switch -c promote/loc-kind-01-argo-cd
-    git -C ../infra rev-parse origin/main > clusters/loc-kind-01/argo-cd/source
-    git commit -am "chore: promote argo-cd to loc-kind-01"
-    git push -u origin promote/loc-kind-01-argo-cd
-    gh pr create --fill
+    mise run promote loc-kind-01 argo-cd
     ```
 
 2. Wait for the bot commit. The `render` workflow renders the component from infra at that commit and commits the
    result onto the branch, signed by GitHub and authored by `gsuquet-gitops-platform[bot]`. It renders a folder only
-   while its `source` file is the folder's last change, so its run on the bot commit commits nothing.
+   while its `source` file is the folder's last change, so its run on the bot commit commits nothing. The render and
+   `provenance` fail when the `source` commit is not on infra `main`.
 
     ```mermaid
     sequenceDiagram
