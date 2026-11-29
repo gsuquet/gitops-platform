@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "$#" -ne 2 ]; then
+  echo "Usage: reject-file-changes-outside <file listing the allowed clusters/<cluster>/<component> folders> <createCommitOnBranch file changes JSON>" >&2
+  exit 2
+fi
+
+rejected="$(jq -r --rawfile allowed_folders "$1" '
+  ($allowed_folders | split("\n") | map(select(length > 0) | . + "/")) as $allowed_prefixes
+  | ((.additions // []) + (.deletions // []))[]
+  | .path
+  | select(
+      (type != "string")
+      or startswith("/")
+      or contains("..")
+      or (explode | any(. < 32))
+      or (. as $path | $allowed_prefixes | any(. as $prefix | $path | startswith($prefix)) | not)
+    )
+  | @json
+' "$2")"
+
+if [ -n "$rejected" ]; then
+  printf '[ERROR] The render changed paths outside the folders whose source file changed:\n%s\n' "$rejected" >&2
+  exit 1
+fi
+printf '[INFO] Every changed path is inside a folder whose source file changed\n' >&2

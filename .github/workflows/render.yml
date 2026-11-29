@@ -59,9 +59,6 @@ jobs:
           .github/scripts/file-changes-of-the-render > "$RUNNER_TEMP/render/file-changes.json"
           git diff --cached --stat -- clusters
           changed="$(jq '(.additions | length) + (.deletions | length) > 0' "$RUNNER_TEMP/render/file-changes.json")"
-          while IFS= read -r folder; do
-            printf '%s at %s\n' "$folder" "$(cat "$folder/source")"
-          done < "$RUNNER_TEMP/unrendered-components" > "$RUNNER_TEMP/render/commit-body.txt"
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
 
       - name: Upload the render for the commit job
@@ -79,13 +76,34 @@ jobs:
     if: needs.render.outputs.changed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    permissions: {}
+    permissions:
+      contents: read
     steps:
+      - name: Check out the pull request head with its history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: List the folders the render may change, from the pull request alone
+        env:
+          PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}
+          PULL_REQUEST_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          .github/scripts/component-folders unrendered "$PULL_REQUEST_BASE" "$PULL_REQUEST_HEAD" | tee "$RUNNER_TEMP/unrendered-components"
+          while IFS= read -r folder; do
+            printf '%s at %s\n' "$folder" "$(tr -d '[:space:]' < "$folder/source")"
+          done < "$RUNNER_TEMP/unrendered-components" > "$RUNNER_TEMP/commit-body.txt"
+
       - name: Download the render
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: render
           path: ${{ runner.temp }}/render
+
+      - name: Reject a render that changes paths outside those folders
+        run: .github/scripts/reject-file-changes-outside "$RUNNER_TEMP/unrendered-components" "$RUNNER_TEMP/render/file-changes.json"
 
       - name: Create a token of the gitops-platform App
         id: app-token
@@ -106,7 +124,7 @@ jobs:
             --arg repository "$REPOSITORY" \
             --arg branch "$BRANCH" \
             --arg head "$PULL_REQUEST_HEAD" \
-            --rawfile body "$RUNNER_TEMP/render/commit-body.txt" \
+            --rawfile body "$RUNNER_TEMP/commit-body.txt" \
             --slurpfile file_changes "$RUNNER_TEMP/render/file-changes.json" \
             '{
               query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid url } } }",
@@ -115,7 +133,7 @@ jobs:
                   branch: {repositoryNameWithOwner: $repository, branchName: $branch},
                   expectedHeadOid: $head,
                   message: {headline: "chore: render the promoted components", body: $body},
-                  fileChanges: $file_changes[0]
+                  fileChanges: {additions: ($file_changes[0].additions // []), deletions: ($file_changes[0].deletions // [])}
                 }
               }
             }' > "$RUNNER_TEMP/create-commit-on-branch.json"
