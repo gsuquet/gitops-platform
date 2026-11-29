@@ -44,13 +44,13 @@ jobs:
           minimum_release_age: 3d
           install: false
 
-      - name: Render the components whose source file changed, from infra at that commit
+      - name: Render the components whose source file changed since their last render, from infra at that commit
         env:
           PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}
           PULL_REQUEST_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          .github/scripts/component-folders promoted "$PULL_REQUEST_BASE" "$PULL_REQUEST_HEAD" | tee "$RUNNER_TEMP/promoted-components"
-          .github/scripts/render-components < "$RUNNER_TEMP/promoted-components"
+          .github/scripts/component-folders unrendered "$PULL_REQUEST_BASE" "$PULL_REQUEST_HEAD" | tee "$RUNNER_TEMP/unrendered-components"
+          .github/scripts/render-components < "$RUNNER_TEMP/unrendered-components"
 
       - name: Collect the files the render changed
         id: file-changes
@@ -61,7 +61,7 @@ jobs:
           changed="$(jq '(.additions | length) + (.deletions | length) > 0' "$RUNNER_TEMP/render/file-changes.json")"
           while IFS= read -r folder; do
             printf '%s at %s\n' "$folder" "$(cat "$folder/source")"
-          done < "$RUNNER_TEMP/promoted-components" > "$RUNNER_TEMP/render/commit-body.txt"
+          done < "$RUNNER_TEMP/unrendered-components" > "$RUNNER_TEMP/render/commit-body.txt"
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
 
       - name: Upload the render for the commit job

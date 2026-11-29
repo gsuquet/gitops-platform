@@ -51,11 +51,11 @@ sequenceDiagram
     You->>PR: squash merge
 ```
 
-The bot commit is signed by GitHub and authored by the `gsuquet-gitops-platform` App. The second run renders the same files, so it commits nothing and stops the loop.
+The bot commit is signed by GitHub and authored by the `gsuquet-gitops-platform` App. The workflow renders a folder only while its `source` file is the last change to it in the pull request, so the run on the bot commit renders nothing and stops the loop.
 
 ### Provenance
 
-The `provenance` check re-renders every component folder the pull request changes, from the commit in its `source` file, and fails while the committed files differ. A hand edit of a rendered file fails it; revert the edit, or change `source` and let the render commit. On `main`, it re-renders every component. Pull requests from forks get the check but no bot commit: their author commits the render with `mise run manifests:render --cluster <cluster> --component <component> --out <this repository>` from infra at that commit.
+The `provenance` check re-renders every component folder the pull request changes, from the commit in its `source` file, and fails while the committed files differ. A hand edit of a rendered file fails it, even in a promotion pull request: revert the edit, or change `source` again so the bot renders the folder anew. On `main`, it re-renders every component. Pull requests from forks get the check but no bot commit: their author commits the render with `mise run manifests:render --cluster <cluster> --component <component> --out <this repository>` from infra at that commit.
 
 ### Rules of `main`
 

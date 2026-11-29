@@ -6,7 +6,7 @@ usage() {
 Usage:
   component-folders all                      every clusters/<cluster>/<component> folder
   component-folders changed <base> <head>    folders with a file changed between <base> and <head>
-  component-folders promoted <base> <head>   folders whose source file changed between <base> and <head>
+  component-folders unrendered <base> <head> folders whose last change between <base> and <head> is their source file
 USAGE
   exit 2
 }
@@ -23,6 +23,16 @@ files_changed_between() {
   git diff --name-only --no-renames "$1...$2" -- clusters
 }
 
+last_change_of_each_folder_is_its_source_file() {
+  local base="$1" head="$2" folder
+  while IFS= read -r folder; do
+    if [ "$(git log -1 --format=%H "$base..$head" -- "$folder")" = "$(git log -1 --format=%H "$base..$head" -- "$folder/source")" ]; then
+      printf '%s\n' "$folder"
+    fi
+  done
+  return 0
+}
+
 case "${1:-}" in
   all)
     [ "$#" -eq 1 ] || usage
@@ -33,9 +43,9 @@ case "${1:-}" in
     [ "$#" -eq 3 ] || usage
     files_changed_between "$2" "$3" | awk -F/ 'NF >= 4 { print $1 "/" $2 "/" $3 }' | LC_ALL=C sort -u | existing_folders_only
     ;;
-  promoted)
+  unrendered)
     [ "$#" -eq 3 ] || usage
-    files_changed_between "$2" "$3" | awk -F/ 'NF == 4 && $4 == "source" { print $1 "/" $2 "/" $3 }' | LC_ALL=C sort -u | existing_folders_only
+    files_changed_between "$2" "$3" | awk -F/ 'NF == 4 && $4 == "source" { print $1 "/" $2 "/" $3 }' | LC_ALL=C sort -u | existing_folders_only | last_change_of_each_folder_is_its_source_file "$2" "$3"
     ;;
   *) usage ;;
 esac

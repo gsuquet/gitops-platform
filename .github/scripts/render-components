@@ -48,4 +48,4 @@ while IFS= read -r folder; do
   rendered=$((rendered + 1))
 done
 
-printf '[INFO] %s component(s) rendered\n' "$rendered" >&2
+printf '[INFO] %s component folder(s) rendered from infra\n' "$rendered" >&2
