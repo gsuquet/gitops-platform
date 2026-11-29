@@ -1,0 +1,13 @@
+---
+extends: default
+ignore: |
+  /clusters/
+  /.mise/locks/
+rules:
+  comments:
+    min-spaces-from-content: 1
+  line-length:
+    max: 120
+    allow-non-breakable-inline-mappings: true
+  truthy:
+    check-keys: false
