@@ -113,6 +113,10 @@ mise run render:components clusters/loc-kind-01/argo-cd
 mise run provenance clusters/loc-kind-01/argo-cd
 ```
 
+[`ci.yml`](.github/workflows/ci.yml) and [`pr-title.yml`](.github/workflows/pr-title.yml) check every pull request:
+title, secrets and typos always, and the workflow, shell, YAML, JSON, TOML and Renovate checks when their files change.
+Run the same checks on each commit with `pre-commit install --install-hooks`.
+
 Use conventional commits and squash pull requests. Work is tracked in [infra issues](https://github.com/gsuquet/infra/issues).
 
 ## Additional documentation
