@@ -126,7 +126,7 @@ Use conventional commits and squash pull requests. Work is tracked in [infra iss
 
 ## How to get help
 
-* [infra issues](https://github.com/gsuquet/infra/issues)
+* [infra issues](https://github.com/gsuquet/infra/issues), or a pull request here.
 
 ## Terms of use
 
