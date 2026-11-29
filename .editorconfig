@@ -26,3 +26,10 @@ insert_final_newline = false
 
 [*.env*]
 insert_final_newline = false
+
+[.mise/tasks/**]
+indent_style = space
+indent_size = 2
+switch_case_indent = true
+binary_next_line = true
+space_redirects = true

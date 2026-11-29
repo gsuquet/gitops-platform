@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+#MISE description="Render each folder from infra at the commit of its source file and fail when the committed files differ"
+#MISE dir="{{config_root}}"
+#USAGE arg "[folder]..." help="clusters/<cluster>/<component> folders to check (none: nothing to check)" var=#true
+set -euo pipefail
+
+# shellcheck source=SCRIPTDIR/_lib/common.sh
+source .mise/tasks/_lib/common.sh
+
+require git mise
+
+if [ "$#" -eq 0 ]; then
+  log_info "No component folder to check"
+  exit 0
+fi
+
+mise run render:components "$@"
+
+differences="$(git status --porcelain --untracked-files=all -- "$@")"
+if [ -n "$differences" ]; then
+  printf '%s\n' "$differences" >&2
+  git diff --stat -- "$@" >&2
+  fail "The committed files differ from the render of their source commit. Revert the hand edits, or change the source file so the render job commits."
+fi
+log_info "The committed files of $# folder(s) match the render of their source commit"

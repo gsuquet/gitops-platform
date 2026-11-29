@@ -1,149 +1,129 @@
-# README template
+# gitops-platform
 
-> This template includes writing instructions and boilerplate text that you can customize, use as-is, or completely replace with your own text. This text is indicated in {curly brackets}. Make sure you replace the placeholders with your own text.
-
-## {Project} logo and badges
-
-{This section is optional. Embed an image of the project logo and include links to relevant badges in the README.}
-
-## {Project Name}
-
-{Include the project URL and project owner name underneath the project name if applicable.}
-
-## Table of contents
-
-{This section is optional.}
-
-1. Heading 1
-
-2. Heading 2
-
-3. Heading 3...
+<https://github.com/gsuquet/gitops-platform>, owned by [Gabriel Suquet](https://github.com/gsuquet).
 
 ## Project description
 
-{The README template guide includes information on how to write a project description and a project description. Here are some examples of effective phrases for describing a project.}
+With gitops-platform you can deploy platform components to every cluster through pull requests. Each folder
+`clusters/<cluster>/<component>/` holds the manifests of one component, rendered from
+[`gsuquet/infra`](https://github.com/gsuquet/infra) at the commit named in its `source` file. Each cluster's Argo CD
+syncs its folders, so a merge to `main` is a deployment.
 
-With _{Project Name}_ you can _{verb}_ _{noun}_...
-
-_{Project Name}_ helps you _{verb}_ _{noun}_...
-
-Unlike _{alternative}_, _{Project Name}_ _{verb}_ _{noun}_...
-
-{Include screenshots and/or demo videos if applicable}
+Unlike committing rendered files by hand, gitops-platform renders them in CI and proves on every pull request that
+the committed files match the render of their `source` commit.
 
 ## Who this project is for
 
-This project is intended for {target user} who wants to {user objective}.
+This project is intended for platform operators who want to promote a component version to a cluster and review
+the exact manifests that will be applied.
 
 ## Project dependencies
 
-Before using {Project Name}, ensure you have:
+Before using gitops-platform, ensure you have:
 
-* Prerequisite 1
-* Prerequisite 2
-* Prerequisite 3...
+* write access to this repository;
+* the [GitHub CLI](https://cli.github.com/);
+* [mise](https://mise.jdx.dev/), to run the render tasks;
+* a clone of [`gsuquet/infra`](https://github.com/gsuquet/infra) next to this one.
 
-## Instructions for using {Project Name}
+## Instructions for using gitops-platform
 
-Get started with {Project Name} by {write the first step a user needs to start using the project. Use a verb to start.}.
+Get started with gitops-platform by reading which infra commit a component runs:
 
-### Install {Project Name}
+```sh
+cat clusters/loc-kind-01/argo-cd/source
+```
 
-1. {Write the step here.}
+### Install gitops-platform
 
-    {Explanatory text here}
+1. Clone the repository next to infra.
 
-    {Optional: Include a code sample or screenshot that helps your users complete this step}
+    ```sh
+    gh repo clone gsuquet/gitops-platform
+    ```
 
-2. {Write the step here.}
+### Configure gitops-platform
 
-    a. {Substep 1}
+1. Each folder contains a `source` file, written by hand, and one YAML file per resource, written only by the render
+   workflow:
 
-    b. {Substep 2}
+    ```text
+    clusters/<cluster>/<component>/
+    ├── source
+    └── *.yaml
+    ```
 
-### Configure {Project Name}
+2. The render workflow authenticates as the `gsuquet-gitops-platform` GitHub App, through the Actions variable
+   `RENDER_APP_CLIENT_ID` and the secret `RENDER_APP_PRIVATE_KEY`.
 
-1. {Write the step here.}
-2. {Write the step here.}
+3. The render installs infra's own tools from infra's lockfile, in its checkout of infra.
 
-### Run {Project Name}
+### Run gitops-platform
 
-1. {Write the step here.}
-2. {Write the step here.}
+1. Open a pull request that changes one `source` file, until `mise run promote` exists in infra:
 
-### Troubleshoot {Project Name}
+    ```sh
+    git switch -c promote/loc-kind-01-argo-cd
+    git -C ../infra rev-parse origin/main > clusters/loc-kind-01/argo-cd/source
+    git commit -am "chore: promote argo-cd to loc-kind-01"
+    git push -u origin promote/loc-kind-01-argo-cd
+    gh pr create --fill
+    ```
 
-1. {Write the step here.}
-2. {Write the step here.}
+2. Wait for the bot commit. The `render` workflow renders the component from infra at that commit and commits the
+   result onto the branch, signed by GitHub and authored by `gsuquet-gitops-platform[bot]`. It renders a folder only
+   while its `source` file is the folder's last change, so its run on the bot commit commits nothing.
 
-<table>
-  <tr>
-   <td>
-    Issue
-   </td>
-   <td>
-    Solution
-   </td>
-  </tr>
-  <tr>
-   <td>
-    {Describe the issue here}
-   </td>
-   <td>
-    {Write solution here}
-   </td>
-  </tr>
-  <tr>
-   <td>
-    {Describe the issue here}
-   </td>
-   <td>
-    {Write solution here}
-   </td>
-  </tr>
-  <tr>
-   <td>
-    {Describe the issue here}
-   </td>
-   <td>
-    {Write solution here}
-   </td>
-  </tr>
-</table>
+    ```mermaid
+    sequenceDiagram
+        participant You
+        participant PR as Pull request
+        participant Render as render workflow
+        participant Infra as gsuquet/infra
+        You->>PR: push a changed source file
+        PR->>Render: run render
+        Render->>Infra: check out the source commit
+        Render->>PR: commit the rendered files as the App
+        PR->>Render: run again on the bot commit
+        Render->>PR: provenance passes, nothing to commit
+        You->>PR: squash merge
+    ```
 
-Other troubleshooting supports:
+3. Squash merge once `provenance` passes. `main` accepts squash merges of pull requests only, with signed commits,
+   the `provenance` check, no force-push or deletion, and no bypass.
 
-* {Link to FAQs}
-* {Link to runbooks}
-* {Link to other relevant support information}
+### Troubleshoot gitops-platform
+
+| Issue | Solution |
+|---|---|
+| `provenance` fails after a hand edit of a rendered file | Revert the edit, or change `source` again so the bot renders the folder anew. |
+| A pull request from a fork gets no bot commit | Commit the render yourself: from infra at the `source` commit, run `mise run manifests:render --cluster <cluster> --component <component> --out <this repository>`. |
+| The `commit` job fails with paths outside the folders | The render changed files outside the folders whose `source` changed: fix the render in infra. |
 
 ## Contributing guidelines
 
-{Include a link to your contributing guide here. If you do not have a contributing guide, incorporate the information in the README.}
+[`render.yml`](.github/workflows/render.yml) holds the workflow; every step runs a mise task of
+[`.mise/tasks/`](.mise/tasks/), with the tools pinned in [`.mise/config.toml`](.mise/config.toml) and its lockfile.
+`mise tasks` lists them with what each does. To render one folder locally and check it against the committed
+files:
+
+```sh
+mise install
+mise run render:components clusters/loc-kind-01/argo-cd
+mise run provenance clusters/loc-kind-01/argo-cd
+```
+
+Use conventional commits and squash pull requests. Work is tracked in [infra issues](https://github.com/gsuquet/infra/issues).
 
 ## Additional documentation
 
-{Include links and brief descriptions to additional documentation. Examples provided in README template guide.}
-
-For more information:
-
-* Reference link 1
-* Reference link 2
-* Reference link 3...
+* [`gsuquet/infra`](https://github.com/gsuquet/infra): the component catalog and the render.
+* [Argo CD](https://argo-cd.readthedocs.io/): how each cluster syncs its folders.
 
 ## How to get help
 
-{Include links and brief descriptions for support resources. Examples provided in README template guide.}
-
-* Reference link 1
-* Reference link 2
-* Reference link 3...
+* [infra issues](https://github.com/gsuquet/infra/issues)
 
 ## Terms of use
 
-{Project Name} is licensed under {link to license file}.
-
----
-
-> Explore other templates from [The Good Docs Project](https://thegooddocsproject.dev/). Use our [feedback form](https://thegooddocsproject.dev/feedback/?template=Readme%20template) to give feedback on this template.
+gitops-platform is licensed under the [LICENSE](LICENSE).

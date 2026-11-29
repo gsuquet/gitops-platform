@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+#MISE description="Render each folder in place from gsuquet/infra at the commit of its source file, with infra's own render and tools"
+#MISE dir="{{config_root}}"
+#USAGE arg "[folder]..." help="clusters/<cluster>/<component> folders to render (none: nothing to do)" var=#true
+set -euo pipefail
+
+# shellcheck source=SCRIPTDIR/../_lib/common.sh
+source .mise/tasks/_lib/common.sh
+
+require git mise
+
+infra_repository=https://github.com/gsuquet/infra.git
+repository_root="$PWD"
+
+if [ "$#" -eq 0 ]; then
+  log_info "No component folder to render"
+  exit 0
+fi
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+commit_named_by_the_source_file_of() {
+  local source_file="$repository_root/$1/source" commit
+  [ -f "$source_file" ] || fail "$1 has no source file naming the infra commit to render"
+  commit="$(tr -d '[:space:]' < "$source_file")"
+  [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || fail "$source_file must hold a full infra commit SHA, not '$commit'"
+  printf '%s\n' "$commit"
+}
+
+infra_checkout_with_its_tools_at() {
+  local commit="$1" checkout="$work/infra-$1"
+  if [ ! -d "$checkout" ]; then
+    log_info "Checking out $infra_repository at $commit"
+    git init --quiet "$checkout"
+    git -C "$checkout" fetch --quiet --depth 1 "$infra_repository" "$commit" >&2
+    git -C "$checkout" checkout --quiet --detach FETCH_HEAD >&2
+    (cd "$checkout" && MISE_TRUSTED_CONFIG_PATHS="$checkout" mise install --locked helm yq) >&2
+  fi
+  printf '%s\n' "$checkout"
+}
+
+for folder in "$@"; do
+  is_a_component_folder "$folder" || fail "'$folder' is not a clusters/<cluster>/<component> folder"
+  commit="$(commit_named_by_the_source_file_of "$folder")"
+  infra="$(infra_checkout_with_its_tools_at "$commit")"
+  (cd "$infra" && MISE_TRUSTED_CONFIG_PATHS="$infra" mise run manifests:render \
+    --source "$infra/gitops" \
+    --commit "$commit" \
+    --cluster "$(basename "$(dirname "$folder")")" \
+    --component "$(basename "$folder")" \
+    --out "$repository_root") < /dev/null
+done
+
+log_info "$# component folder(s) rendered from infra"

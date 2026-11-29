@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+#MISE description="Write the files the render changed under clusters/ as createCommitOnBranch file changes (JSON)"
+#MISE dir="{{config_root}}"
+#USAGE arg "<output>" help="JSON file to write: {additions: [{path, contents}], deletions: [{path}]}"
+set -euo pipefail
+
+# shellcheck source=SCRIPTDIR/../_lib/common.sh
+source .mise/tasks/_lib/common.sh
+
+require git jq
+
+output="$(path_from_the_caller_directory "${usage_output:?}")"
+
+git add --all -- clusters
+
+{
+  git diff --cached --name-only --no-renames --diff-filter=d -z -- clusters | while IFS= read -r -d '' path; do
+    jq -n --arg path "$path" --rawfile contents "$path" '{addition: {path: $path, contents: ($contents | @base64)}}'
+  done
+  git diff --cached --name-only --no-renames --diff-filter=D -z -- clusters | while IFS= read -r -d '' path; do
+    jq -n --arg path "$path" '{deletion: {path: $path}}'
+  done
+} | jq -s '{additions: map(.addition // empty), deletions: map(.deletion // empty)}' > "$output"
+
+log_info "$(jq -r '"\(.additions | length) addition(s), \(.deletions | length) deletion(s)"' "$output") written to $output"
