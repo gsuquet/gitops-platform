@@ -49,7 +49,8 @@ jobs:
           PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}
           PULL_REQUEST_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          mise run render:folders unrendered --base "$PULL_REQUEST_BASE" --head "$PULL_REQUEST_HEAD" | tee "$RUNNER_TEMP/unrendered-components"
+          mise run render:folders unrendered --base "$PULL_REQUEST_BASE" --head "$PULL_REQUEST_HEAD" \
+            | tee "$RUNNER_TEMP/unrendered-components"
           mapfile -t folders < "$RUNNER_TEMP/unrendered-components"
           mise run render:components "${folders[@]}"
 
@@ -98,7 +99,8 @@ jobs:
           PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}
           PULL_REQUEST_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          mise run render:folders unrendered --base "$PULL_REQUEST_BASE" --head "$PULL_REQUEST_HEAD" | tee "$RUNNER_TEMP/unrendered-components"
+          mise run render:folders unrendered --base "$PULL_REQUEST_BASE" --head "$PULL_REQUEST_HEAD" \
+            | tee "$RUNNER_TEMP/unrendered-components"
           while IFS= read -r folder; do
             printf '%s at %s\n' "$folder" "$(tr -d '[:space:]' < "$folder/source")"
           done < "$RUNNER_TEMP/unrendered-components" > "$RUNNER_TEMP/commit-body.txt"
@@ -134,17 +136,23 @@ jobs:
             --rawfile body "$RUNNER_TEMP/commit-body.txt" \
             --slurpfile file_changes "$RUNNER_TEMP/render/file-changes.json" \
             '{
-              query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid url } } }",
+              query: "mutation($input: CreateCommitOnBranchInput!) {
+                createCommitOnBranch(input: $input) { commit { oid url } }
+              }",
               variables: {
                 input: {
                   branch: {repositoryNameWithOwner: $repository, branchName: $branch},
                   expectedHeadOid: $head,
                   message: {headline: "chore: render the promoted components", body: $body},
-                  fileChanges: {additions: ($file_changes[0].additions // []), deletions: ($file_changes[0].deletions // [])}
+                  fileChanges: {
+                    additions: ($file_changes[0].additions // []),
+                    deletions: ($file_changes[0].deletions // [])
+                  }
                 }
               }
             }' > "$RUNNER_TEMP/create-commit-on-branch.json"
-          gh api graphql --input "$RUNNER_TEMP/create-commit-on-branch.json" --jq '.data.createCommitOnBranch.commit.url'
+          gh api graphql --input "$RUNNER_TEMP/create-commit-on-branch.json" \
+            --jq '.data.createCommitOnBranch.commit.url'
 
   provenance:
     name: provenance
@@ -173,7 +181,9 @@ jobs:
         env:
           PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}
           PULL_REQUEST_HEAD: ${{ github.event.pull_request.head.sha }}
-        run: mise run render:folders changed --base "$PULL_REQUEST_BASE" --head "$PULL_REQUEST_HEAD" | tee "$RUNNER_TEMP/components-to-check"
+        run: |
+          mise run render:folders changed --base "$PULL_REQUEST_BASE" --head "$PULL_REQUEST_HEAD" \
+            | tee "$RUNNER_TEMP/components-to-check"
 
       - name: List every component
         if: github.event_name == 'push'

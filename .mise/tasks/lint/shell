@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+#MISE description="Lint and check the format of the shell scripts of the mise tasks (shellcheck, shfmt)"
+#MISE dir="{{config_root}}"
+set -euo pipefail
+
+# shellcheck source=SCRIPTDIR/../_lib/common.sh
+source .mise/tasks/_lib/common.sh
+
+require git shellcheck shfmt
+
+has_a_shell_shebang_or_a_shellcheck_shell_directive() {
+  head -1 "$1" | grep -qE '^#!.*(bash|sh)$' || head -1 "$1" | grep -q '^# shellcheck shell='
+}
+
+files=()
+while IFS= read -r file; do
+  if has_a_shell_shebang_or_a_shellcheck_shell_directive "$file"; then
+    files+=("$file")
+  fi
+done < <(git ls-files --cached --others --exclude-standard -- .mise/tasks | LC_ALL=C sort)
+
+[ "${#files[@]}" -gt 0 ] || fail "No shell script under .mise/tasks"
+
+log_info "Checking ${#files[@]} script(s)"
+shellcheck --external-sources "${files[@]}"
+shfmt --diff "${files[@]}"

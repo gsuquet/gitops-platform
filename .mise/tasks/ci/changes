@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+#MISE description="Print the CI checks that the changed files outside clusters/ need, as key=value lines for GITHUB_OUTPUT"
+#MISE dir="{{config_root}}"
+#USAGE flag "--base <rev>" help="Files changed between this revision and HEAD (default or empty: every tracked file)"
+set -euo pipefail
+
+base=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --base)
+      base="${2:-}"
+      shift 2
+      ;;
+    *)
+      printf 'unknown argument: %s\n' "$1" >&2
+      exit 2
+      ;;
+  esac
+done
+
+if [ -n "$base" ]; then
+  changed="$(git diff --name-only --no-renames "$base" HEAD)"
+else
+  changed="$(git ls-files)"
+fi
+printf 'Changed files:\n%s\n' "$changed" >&2
+
+changed_outside_clusters="$(grep -v '^clusters/' <<< "$changed" || true)"
+shared_tooling='^(\.mise/config\.toml|\.mise/mise\.lock|\.mise/locks/.*|\.github/workflows/ci\.yml)$'
+
+needs_check() {
+  local name="$1" pattern="$2"
+  if grep -qE "$pattern|$shared_tooling" <<< "$changed_outside_clusters"; then
+    echo "$name=true"
+  else
+    echo "$name=false"
+  fi
+}
+
+needs_check json_toml '\.(json|toml)$'
+needs_check renovate '^(\.github/renovate\.json|\.mise/tasks/lint/renovate)$'
+needs_check shell '^(\.mise/tasks/|\.editorconfig$)'
+needs_check workflows '^(\.github/workflows/|\.mise/tasks/lint/actions$)'
+needs_check yaml '(\.ya?ml|^\.yamllint\.yaml)$'

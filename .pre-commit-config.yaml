@@ -1,0 +1,119 @@
+---
+default_install_hook_types: [pre-commit, commit-msg]
+default_stages: [pre-commit, pre-push, manual]
+exclude: ^\.mise/locks/
+
+repos:
+  - repo: local
+    hooks:
+      - id: check-case-conflict
+        name: check for case conflicts
+        entry: check-case-conflict
+        language: unsupported
+      - id: check-executables-have-shebangs
+        name: check that executables have shebangs
+        entry: check-executables-have-shebangs
+        language: unsupported
+        types: [text, executable]
+        stages: [pre-commit, pre-push, manual]
+      - id: check-illegal-windows-names
+        name: check illegal windows names
+        entry: Illegal Windows filenames detected
+        language: fail
+        files: '(?i)((^|/)(CON|PRN|AUX|NUL|COM[\d¹²³]|LPT[\d¹²³])(\.|/|$)|[<>:\"\\|?*\x00-\x1F]|/[^/]*[\.\s]/|[^/]*[\.\s]$)'
+      - id: check-json
+        name: check json
+        entry: check-json
+        language: unsupported
+        types: [json]
+      - id: check-merge-conflict
+        name: check for merge conflicts
+        entry: check-merge-conflict --assume-in-merge
+        language: unsupported
+        types: [text]
+      - id: check-shebang-scripts-are-executable
+        name: check that scripts with shebangs are executable
+        entry: check-shebang-scripts-are-executable
+        language: unsupported
+        types: [text]
+        stages: [pre-commit, pre-push, manual]
+      - id: check-symlinks
+        name: check for broken symlinks
+        entry: check-symlinks
+        language: unsupported
+        types: [symlink]
+      - id: check-toml
+        name: check toml
+        entry: check-toml
+        language: unsupported
+        types: [toml]
+      - id: destroyed-symlinks
+        name: detect destroyed symlinks
+        entry: destroyed-symlinks
+        language: unsupported
+        types: [file]
+        stages: [pre-commit, pre-push, manual]
+      - id: detect-private-key
+        name: detect private key
+        entry: detect-private-key
+        language: unsupported
+        types: [text]
+      - id: no-commit-to-branch
+        name: don't commit to branch
+        entry: no-commit-to-branch
+        language: unsupported
+        pass_filenames: false
+        always_run: true
+      - id: pretty-format-json
+        name: pretty format json
+        entry: pretty-format-json --autofix
+        language: unsupported
+        types: [json]
+        exclude: ^clusters/
+
+      - id: betterleaks
+        name: detect hardcoded secrets (betterleaks)
+        entry: betterleaks git --staged --redact --no-banner
+        language: unsupported
+        pass_filenames: false
+
+      - id: commitlint
+        name: commitlint
+        entry: commitlint --edit
+        language: unsupported
+        stages: [commit-msg]
+
+      - id: typos
+        name: typos
+        entry: typos --write-changes --force-exclude
+        language: unsupported
+        types: [text]
+        exclude: ^clusters/
+
+      - id: yamllint
+        name: yamllint
+        entry: yamllint
+        language: unsupported
+        types: [file, yaml]
+        exclude: ^clusters/
+
+      - id: lint-renovate
+        name: renovate.json against the Renovate JSON schema
+        entry: mise run lint:renovate
+        language: unsupported
+        files: ^(\.github/renovate\.json|\.mise/tasks/lint/renovate)$
+        pass_filenames: false
+
+      - id: lint-shell
+        name: shellcheck and shfmt (mise tasks)
+        entry: mise run lint:shell
+        language: unsupported
+        files: ^(\.mise/tasks/|\.editorconfig$)
+        pass_filenames: false
+
+      - id: lint-actions
+        name: actionlint, zizmor and SHA pins (workflows)
+        entry: mise run lint:actions
+        language: unsupported
+        files: ^(\.github/workflows/|\.mise/tasks/lint/actions$)
+        pass_filenames: false
