@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+#MISE description="Fail when render file changes touch a path outside the allowed folders, an absolute path or a path with '..'"
+#MISE dir="{{config_root}}"
+#USAGE arg "<allowed_folders>" help="File listing the allowed clusters/<cluster>/<component> folders, one per line"
+#USAGE arg "<file_changes>" help="createCommitOnBranch file changes JSON written by render:file-changes"
+set -euo pipefail
+
+# shellcheck source=SCRIPTDIR/../_lib/common.sh
+source .mise/tasks/_lib/common.sh
+
+require jq
+
+allowed_folders="$(path_from_the_caller_directory "${usage_allowed_folders:?}")"
+file_changes="$(path_from_the_caller_directory "${usage_file_changes:?}")"
+
+rejected="$(jq -r --rawfile allowed_folders "$allowed_folders" '
+  ($allowed_folders | split("\n") | map(select(length > 0) | . + "/")) as $allowed_prefixes
+  | ((.additions // []) + (.deletions // []))[]
+  | .path
+  | select(
+      (type != "string")
+      or startswith("/")
+      or contains("..")
+      or (explode | any(. < 32))
+      or (. as $path | $allowed_prefixes | any(. as $prefix | $path | startswith($prefix)) | not)
+    )
+  | @json
+' "$file_changes")"
+
+[ -z "$rejected" ] || fail "The render changed paths outside the folders whose source file changed: ${rejected//$'\n'/, }"
+log_info "Every changed path is inside a folder whose source file changed"

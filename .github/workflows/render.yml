@@ -38,25 +38,26 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Install mise
+      - name: Install mise and jq
         uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
           minimum_release_age: 3d
-          install: false
+          install_args: jq
 
       - name: Render the components whose source file changed since their last render, from infra at that commit
         env:
           PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}
           PULL_REQUEST_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          .github/scripts/component-folders unrendered "$PULL_REQUEST_BASE" "$PULL_REQUEST_HEAD" | tee "$RUNNER_TEMP/unrendered-components"
-          .github/scripts/render-components < "$RUNNER_TEMP/unrendered-components"
+          mise run render:folders unrendered --base "$PULL_REQUEST_BASE" --head "$PULL_REQUEST_HEAD" | tee "$RUNNER_TEMP/unrendered-components"
+          mapfile -t folders < "$RUNNER_TEMP/unrendered-components"
+          mise run render:components "${folders[@]}"
 
       - name: Collect the files the render changed
         id: file-changes
         run: |
           mkdir -p "$RUNNER_TEMP/render"
-          .github/scripts/file-changes-of-the-render > "$RUNNER_TEMP/render/file-changes.json"
+          mise run render:file-changes "$RUNNER_TEMP/render/file-changes.json"
           git diff --cached --stat -- clusters
           changed="$(jq '(.additions | length) + (.deletions | length) > 0' "$RUNNER_TEMP/render/file-changes.json")"
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
@@ -86,12 +87,18 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
+      - name: Install mise and jq
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          minimum_release_age: 3d
+          install_args: jq
+
       - name: List the folders the render may change, from the pull request alone
         env:
           PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}
           PULL_REQUEST_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          .github/scripts/component-folders unrendered "$PULL_REQUEST_BASE" "$PULL_REQUEST_HEAD" | tee "$RUNNER_TEMP/unrendered-components"
+          mise run render:folders unrendered --base "$PULL_REQUEST_BASE" --head "$PULL_REQUEST_HEAD" | tee "$RUNNER_TEMP/unrendered-components"
           while IFS= read -r folder; do
             printf '%s at %s\n' "$folder" "$(tr -d '[:space:]' < "$folder/source")"
           done < "$RUNNER_TEMP/unrendered-components" > "$RUNNER_TEMP/commit-body.txt"
@@ -103,7 +110,7 @@ jobs:
           path: ${{ runner.temp }}/render
 
       - name: Reject a render that changes paths outside those folders
-        run: .github/scripts/reject-file-changes-outside "$RUNNER_TEMP/unrendered-components" "$RUNNER_TEMP/render/file-changes.json"
+        run: mise run render:reject-outside "$RUNNER_TEMP/unrendered-components" "$RUNNER_TEMP/render/file-changes.json"
 
       - name: Create a token of the gitops-platform App
         id: app-token
@@ -155,33 +162,24 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Install mise
+      - name: Install mise and jq
         uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
           minimum_release_age: 3d
-          install: false
+          install_args: jq
 
       - name: List the components changed by the pull request
         if: github.event_name == 'pull_request'
         env:
           PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}
           PULL_REQUEST_HEAD: ${{ github.event.pull_request.head.sha }}
-        run: .github/scripts/component-folders changed "$PULL_REQUEST_BASE" "$PULL_REQUEST_HEAD" | tee "$RUNNER_TEMP/components-to-check"
+        run: mise run render:folders changed --base "$PULL_REQUEST_BASE" --head "$PULL_REQUEST_HEAD" | tee "$RUNNER_TEMP/components-to-check"
 
       - name: List every component
         if: github.event_name == 'push'
-        run: .github/scripts/component-folders all | tee "$RUNNER_TEMP/components-to-check"
+        run: mise run render:folders all | tee "$RUNNER_TEMP/components-to-check"
 
-      - name: Render them from infra at the commit of their source file
-        run: .github/scripts/render-components < "$RUNNER_TEMP/components-to-check"
-
-      - name: Fail when the committed files differ from the render
+      - name: Render them from infra at the commit of their source file and fail when the committed files differ
         run: |
-          differences="$(git status --porcelain --untracked-files=all -- clusters)"
-          if [ -n "$differences" ]; then
-            printf '%s\n' "$differences"
-            git diff --stat -- clusters
-            echo "::error::The committed files differ from the render of their source commit. Revert the hand edits, or change the source file and let the render job commit."
-            exit 1
-          fi
-          echo "The committed files match the render of their source commit"
+          mapfile -t folders < "$RUNNER_TEMP/components-to-check"
+          mise run provenance "${folders[@]}"

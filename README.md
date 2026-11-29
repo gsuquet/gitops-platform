@@ -23,6 +23,7 @@ Before using gitops-platform, ensure you have:
 
 * write access to this repository;
 * the [GitHub CLI](https://cli.github.com/);
+* [mise](https://mise.jdx.dev/), to run the render tasks;
 * a clone of [`gsuquet/infra`](https://github.com/gsuquet/infra) next to this one.
 
 ## Instructions for using gitops-platform
@@ -54,6 +55,8 @@ cat clusters/loc-kind-01/argo-cd/source
 
 2. The render workflow authenticates as the `gsuquet-gitops-platform` GitHub App, through the Actions variable
    `RENDER_APP_CLIENT_ID` and the secret `RENDER_APP_PRIVATE_KEY`.
+
+3. The render installs infra's own tools from infra's lockfile, in its checkout of infra.
 
 ### Run gitops-platform
 
@@ -99,12 +102,15 @@ cat clusters/loc-kind-01/argo-cd/source
 
 ## Contributing guidelines
 
-[`render.yml`](.github/workflows/render.yml) holds the workflow, and [`.github/scripts/`](.github/scripts/) the
-scripts it runs. To render one folder locally, with mise installed:
+[`render.yml`](.github/workflows/render.yml) holds the workflow; every step runs a mise task of
+[`.mise/tasks/`](.mise/tasks/), with the tools pinned in [`.mise/config.toml`](.mise/config.toml) and its lockfile.
+`mise tasks` lists them with what each does. To render one folder locally and check it against the committed
+files:
 
 ```sh
-echo clusters/loc-kind-01/argo-cd | .github/scripts/render-components
-git status -- clusters
+mise install
+mise run render:components clusters/loc-kind-01/argo-cd
+mise run provenance clusters/loc-kind-01/argo-cd
 ```
 
 Use conventional commits and squash pull requests. Work is tracked in [infra issues](https://github.com/gsuquet/infra/issues).

@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+#MISE description="Print the clusters/<cluster>/<component> folders of a selection, one per line"
+#MISE dir="{{config_root}}"
+#USAGE arg "<selection>" help="all: every folder. changed: folders with a file changed between --base and --head. unrendered: folders whose last change between --base and --head is their source file" {
+#USAGE   choices "all" "changed" "unrendered"
+#USAGE }
+#USAGE flag "--base <commit>" help="Base commit of the pull request (changed, unrendered)"
+#USAGE flag "--head <commit>" help="Head commit of the pull request (changed, unrendered)"
+set -euo pipefail
+
+# shellcheck source=SCRIPTDIR/../_lib/common.sh
+source .mise/tasks/_lib/common.sh
+
+require git
+
+selection="${usage_selection:?}"
+base="${usage_base:-}"
+head="${usage_head:-}"
+
+if [ "$selection" != all ] && { [ -z "$base" ] || [ -z "$head" ]; }; then
+  fail "$selection needs --base and --head"
+fi
+
+existing_folders_only() {
+  local folder
+  while IFS= read -r folder; do
+    [ -d "$folder" ] && printf '%s\n' "$folder"
+  done
+  return 0
+}
+
+files_changed_in_the_pull_request() {
+  git diff --name-only --no-renames "$base...$head" -- clusters
+}
+
+last_change_of_each_folder_is_its_source_file() {
+  local folder
+  while IFS= read -r folder; do
+    if [ "$(git log -1 --format=%H "$base..$head" -- "$folder")" = "$(git log -1 --format=%H "$base..$head" -- "$folder/source")" ]; then
+      printf '%s\n' "$folder"
+    fi
+  done
+  return 0
+}
+
+case "$selection" in
+  all)
+    [ -d clusters ] || exit 0
+    find clusters -mindepth 2 -maxdepth 2 -type d | LC_ALL=C sort
+    ;;
+  changed)
+    files_changed_in_the_pull_request \
+      | awk -F/ 'NF >= 4 { print $1 "/" $2 "/" $3 }' \
+      | LC_ALL=C sort -u \
+      | existing_folders_only
+    ;;
+  unrendered)
+    files_changed_in_the_pull_request \
+      | awk -F/ 'NF == 4 && $4 == "source" { print $1 "/" $2 "/" $3 }' \
+      | LC_ALL=C sort -u \
+      | existing_folders_only \
+      | last_change_of_each_folder_is_its_source_file
+    ;;
+esac
