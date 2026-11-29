@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat >&2 << 'USAGE'
+Usage:
+  component-folders all                      every clusters/<cluster>/<component> folder
+  component-folders changed <base> <head>    folders with a file changed between <base> and <head>
+  component-folders promoted <base> <head>   folders whose source file changed between <base> and <head>
+USAGE
+  exit 2
+}
+
+existing_folders_only() {
+  local folder
+  while IFS= read -r folder; do
+    [ -d "$folder" ] && printf '%s\n' "$folder"
+  done
+  return 0
+}
+
+files_changed_between() {
+  git diff --name-only --no-renames "$1...$2" -- clusters
+}
+
+case "${1:-}" in
+  all)
+    [ "$#" -eq 1 ] || usage
+    [ -d clusters ] || exit 0
+    find clusters -mindepth 2 -maxdepth 2 -type d | LC_ALL=C sort
+    ;;
+  changed)
+    [ "$#" -eq 3 ] || usage
+    files_changed_between "$2" "$3" | awk -F/ 'NF >= 4 { print $1 "/" $2 "/" $3 }' | LC_ALL=C sort -u | existing_folders_only
+    ;;
+  promoted)
+    [ "$#" -eq 3 ] || usage
+    files_changed_between "$2" "$3" | awk -F/ 'NF == 4 && $4 == "source" { print $1 "/" $2 "/" $3 }' | LC_ALL=C sort -u | existing_folders_only
+    ;;
+  *) usage ;;
+esac

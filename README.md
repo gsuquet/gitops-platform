@@ -1,149 +1,75 @@
-# README template
+# gitops-platform
 
-> This template includes writing instructions and boilerplate text that you can customize, use as-is, or completely replace with your own text. This text is indicated in {curly brackets}. Make sure you replace the placeholders with your own text.
+The rendered platform state of every cluster, rendered from [`gsuquet/infra`](https://github.com/gsuquet/infra) and synced by each cluster's Argo CD. A merge to `main` is a deployment.
 
-## {Project} logo and badges
+## Quick start
 
-{This section is optional. Embed an image of the project logo and include links to relevant badges in the README.}
+Prerequisites: [GitHub CLI](https://cli.github.com/) with write access to this repository.
 
-## {Project Name}
+```sh
+gh repo clone gsuquet/gitops-platform
+cd gitops-platform
+cat clusters/loc-kind-01/argo-cd/source
+```
 
-{Include the project URL and project owner name underneath the project name if applicable.}
+It prints the infra commit that `clusters/loc-kind-01/argo-cd/` was rendered from.
 
-## Table of contents
+## Usage
 
-{This section is optional.}
+### Layout
 
-1. Heading 1
+```text
+clusters/<cluster>/<component>/
+├── source        # the infra commit this folder is rendered from, written by hand
+└── *.yaml        # one file per resource, written by the render workflow only
+```
 
-2. Heading 2
+### Promote a component
 
-3. Heading 3...
+A promotion is a pull request that changes one `source` file. Its branch and pull request are made by hand until `mise run promote` exists in infra:
 
-## Project description
+```sh
+git switch -c promote/loc-kind-01-argo-cd
+git -C ../infra rev-parse origin/main > clusters/loc-kind-01/argo-cd/source
+git commit -am "chore: promote argo-cd to loc-kind-01"
+git push -u origin promote/loc-kind-01-argo-cd
+gh pr create --fill
+```
 
-{The README template guide includes information on how to write a project description and a project description. Here are some examples of effective phrases for describing a project.}
+```mermaid
+sequenceDiagram
+    participant You
+    participant PR as Pull request
+    participant Render as render workflow
+    participant Infra as gsuquet/infra
+    You->>PR: push a changed source file
+    PR->>Render: run render
+    Render->>Infra: check out the source commit
+    Render->>PR: commit the rendered files as the App
+    PR->>Render: run again on the bot commit
+    Render->>PR: provenance passes, nothing to commit
+    You->>PR: squash merge
+```
 
-With _{Project Name}_ you can _{verb}_ _{noun}_...
+The bot commit is signed by GitHub and authored by the `gsuquet-gitops-platform` App. The second run renders the same files, so it commits nothing and stops the loop.
 
-_{Project Name}_ helps you _{verb}_ _{noun}_...
+### Provenance
 
-Unlike _{alternative}_, _{Project Name}_ _{verb}_ _{noun}_...
+The `provenance` check re-renders every component folder the pull request changes, from the commit in its `source` file, and fails while the committed files differ. A hand edit of a rendered file fails it; revert the edit, or change `source` and let the render commit. On `main`, it re-renders every component. Pull requests from forks get the check but no bot commit: their author commits the render with `mise run manifests:render --cluster <cluster> --component <component> --out <this repository>` from infra at that commit.
 
-{Include screenshots and/or demo videos if applicable}
+### Rules of `main`
 
-## Who this project is for
+Squash merge only, a pull request with no approval required, signed commits, no force-push or deletion, the `provenance` check, and no bypass.
 
-This project is intended for {target user} who wants to {user objective}.
+## Development
 
-## Project dependencies
+[`render.yml`](.github/workflows/render.yml) holds the workflow; the scripts it runs are in [`.github/scripts/`](.github/scripts/). The commands below run the render of one folder locally, with mise installed:
 
-Before using {Project Name}, ensure you have:
+```sh
+echo clusters/loc-kind-01/argo-cd | .github/scripts/render-components
+git status -- clusters
+```
 
-* Prerequisite 1
-* Prerequisite 2
-* Prerequisite 3...
+## Owners
 
-## Instructions for using {Project Name}
-
-Get started with {Project Name} by {write the first step a user needs to start using the project. Use a verb to start.}.
-
-### Install {Project Name}
-
-1. {Write the step here.}
-
-    {Explanatory text here}
-
-    {Optional: Include a code sample or screenshot that helps your users complete this step}
-
-2. {Write the step here.}
-
-    a. {Substep 1}
-
-    b. {Substep 2}
-
-### Configure {Project Name}
-
-1. {Write the step here.}
-2. {Write the step here.}
-
-### Run {Project Name}
-
-1. {Write the step here.}
-2. {Write the step here.}
-
-### Troubleshoot {Project Name}
-
-1. {Write the step here.}
-2. {Write the step here.}
-
-<table>
-  <tr>
-   <td>
-    Issue
-   </td>
-   <td>
-    Solution
-   </td>
-  </tr>
-  <tr>
-   <td>
-    {Describe the issue here}
-   </td>
-   <td>
-    {Write solution here}
-   </td>
-  </tr>
-  <tr>
-   <td>
-    {Describe the issue here}
-   </td>
-   <td>
-    {Write solution here}
-   </td>
-  </tr>
-  <tr>
-   <td>
-    {Describe the issue here}
-   </td>
-   <td>
-    {Write solution here}
-   </td>
-  </tr>
-</table>
-
-Other troubleshooting supports:
-
-* {Link to FAQs}
-* {Link to runbooks}
-* {Link to other relevant support information}
-
-## Contributing guidelines
-
-{Include a link to your contributing guide here. If you do not have a contributing guide, incorporate the information in the README.}
-
-## Additional documentation
-
-{Include links and brief descriptions to additional documentation. Examples provided in README template guide.}
-
-For more information:
-
-* Reference link 1
-* Reference link 2
-* Reference link 3...
-
-## How to get help
-
-{Include links and brief descriptions for support resources. Examples provided in README template guide.}
-
-* Reference link 1
-* Reference link 2
-* Reference link 3...
-
-## Terms of use
-
-{Project Name} is licensed under {link to license file}.
-
----
-
-> Explore other templates from [The Good Docs Project](https://thegooddocsproject.dev/). Use our [feedback form](https://thegooddocsproject.dev/feedback/?template=Readme%20template) to give feedback on this template.
+[Gabriel Suquet](https://github.com/gsuquet). Work is tracked in [infra issues](https://github.com/gsuquet/infra/issues).

@@ -1,0 +1,169 @@
+---
+name: render
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  MISE_AUTO_INSTALL: "false"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  render:
+    name: render
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.file-changes.outputs.changed }}
+    steps:
+      - name: Check out the pull request head with its history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install mise
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          minimum_release_age: 3d
+          install: false
+
+      - name: Render the components whose source file changed, from infra at that commit
+        env:
+          PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}
+          PULL_REQUEST_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          .github/scripts/component-folders promoted "$PULL_REQUEST_BASE" "$PULL_REQUEST_HEAD" | tee "$RUNNER_TEMP/promoted-components"
+          .github/scripts/render-components < "$RUNNER_TEMP/promoted-components"
+
+      - name: Collect the files the render changed
+        id: file-changes
+        run: |
+          mkdir -p "$RUNNER_TEMP/render"
+          .github/scripts/file-changes-of-the-render > "$RUNNER_TEMP/render/file-changes.json"
+          git diff --cached --stat -- clusters
+          changed="$(jq '(.additions | length) + (.deletions | length) > 0' "$RUNNER_TEMP/render/file-changes.json")"
+          while IFS= read -r folder; do
+            printf '%s at %s\n' "$folder" "$(cat "$folder/source")"
+          done < "$RUNNER_TEMP/promoted-components" > "$RUNNER_TEMP/render/commit-body.txt"
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the render for the commit job
+        if: steps.file-changes.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: render
+          path: ${{ runner.temp }}/render
+          retention-days: 1
+          if-no-files-found: error
+
+  commit:
+    name: commit
+    needs: render
+    if: needs.render.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Download the render
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: render
+          path: ${{ runner.temp }}/render
+
+      - name: Create a token of the gitops-platform App
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RENDER_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RENDER_APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Commit the render onto the pull request branch, signed by GitHub
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPOSITORY: ${{ github.repository }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          PULL_REQUEST_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          jq -n \
+            --arg repository "$REPOSITORY" \
+            --arg branch "$BRANCH" \
+            --arg head "$PULL_REQUEST_HEAD" \
+            --rawfile body "$RUNNER_TEMP/render/commit-body.txt" \
+            --slurpfile file_changes "$RUNNER_TEMP/render/file-changes.json" \
+            '{
+              query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid url } } }",
+              variables: {
+                input: {
+                  branch: {repositoryNameWithOwner: $repository, branchName: $branch},
+                  expectedHeadOid: $head,
+                  message: {headline: "chore: render the promoted components", body: $body},
+                  fileChanges: $file_changes[0]
+                }
+              }
+            }' > "$RUNNER_TEMP/create-commit-on-branch.json"
+          gh api graphql --input "$RUNNER_TEMP/create-commit-on-branch.json" --jq '.data.createCommitOnBranch.commit.url'
+
+  provenance:
+    name: provenance
+    needs: [render, commit]
+    if: ${{ !cancelled() && needs.commit.result != 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the pull request head or the pushed commit, with its history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install mise
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          minimum_release_age: 3d
+          install: false
+
+      - name: List the components changed by the pull request
+        if: github.event_name == 'pull_request'
+        env:
+          PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}
+          PULL_REQUEST_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: .github/scripts/component-folders changed "$PULL_REQUEST_BASE" "$PULL_REQUEST_HEAD" | tee "$RUNNER_TEMP/components-to-check"
+
+      - name: List every component
+        if: github.event_name == 'push'
+        run: .github/scripts/component-folders all | tee "$RUNNER_TEMP/components-to-check"
+
+      - name: Render them from infra at the commit of their source file
+        run: .github/scripts/render-components < "$RUNNER_TEMP/components-to-check"
+
+      - name: Fail when the committed files differ from the render
+        run: |
+          differences="$(git status --porcelain --untracked-files=all -- clusters)"
+          if [ -n "$differences" ]; then
+            printf '%s\n' "$differences"
+            git diff --stat -- clusters
+            echo "::error::The committed files differ from the render of their source commit. Revert the hand edits, or change the source file and let the render job commit."
+            exit 1
+          fi
+          echo "The committed files match the render of their source commit"
