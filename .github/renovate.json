@@ -1,0 +1,72 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "commitBodyTable": true,
+  "configMigration": true,
+  "description": "Renovate config for the gitops-platform repo. Every dependency is pinned exactly (mise tools with their lock files, GitHub Actions by commit SHA with a version comment). Rendered clusters/ folders change only through their source files, and mise alone writes .mise/locks/, so Renovate ignores both. Nothing merges itself: no CI is a required status check yet.",
+  "extends": [
+    "config:best-practices",
+    "helpers:pinGitHubActionDigestsToSemver",
+    ":gitSignOff",
+    ":rebaseStalePrs",
+    ":semanticCommits",
+    ":semanticCommitScope(deps)"
+  ],
+  "ignorePaths": [
+    ".mise/locks/**",
+    "clusters/**"
+  ],
+  "internalChecksFilter": "strict",
+  "labels": [
+    "renovate"
+  ],
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": [
+      "* 0-6 * * 1"
+    ]
+  },
+  "minimumReleaseAge": "3 days",
+  "packageRules": [
+    {
+      "dependencyDashboardApproval": true,
+      "description": "Major updates wait for approval on the Dependency Dashboard",
+      "matchUpdateTypes": [
+        "major"
+      ]
+    },
+    {
+      "description": "Dev tools (mise tools, GitHub Actions): one weekly PR. TODO: automerge once CI is a required status check",
+      "groupName": "dev tools",
+      "groupSlug": "dev-tools",
+      "matchManagers": [
+        "mise",
+        "github-actions"
+      ],
+      "semanticCommitScope": "tools"
+    },
+    {
+      "description": "Lock file maintenance PRs use the lock scope",
+      "matchUpdateTypes": [
+        "lockFileMaintenance"
+      ],
+      "semanticCommitScope": "lock"
+    }
+  ],
+  "prConcurrentLimit": 10,
+  "prHourlyLimit": 4,
+  "rangeStrategy": "pin",
+  "schedule": [
+    "* 0-6 * * 1"
+  ],
+  "timezone": "Europe/Paris",
+  "vulnerabilityAlerts": {
+    "labels": [
+      "renovate",
+      "security"
+    ],
+    "minimumReleaseAge": null,
+    "schedule": [
+      "at any time"
+    ]
+  }
+}
