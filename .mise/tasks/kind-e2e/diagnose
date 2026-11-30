@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+#MISE description="Print the Applications, the status of their resources that are not Synced and Healthy, the pods that are not running and the latest events"
+#MISE dir="{{config_root}}"
+set -euo pipefail
+
+# shellcheck source=SCRIPTDIR/../_lib/common.sh
+source .mise/tasks/_lib/common.sh
+
+require kubectl jq
+
+argocd_namespace=argocd
+
+kubectl get applications --namespace "$argocd_namespace" --output wide || true
+
+kubectl get applications --namespace "$argocd_namespace" --output json \
+  | jq -r '
+    .items[]
+    | select(.status.sync.status != "Synced" or .status.health.status != "Healthy")
+    | "\nApplication \(.metadata.name): \(.status.sync.status // "Unknown") \(.status.health.status // "Unknown") at \(.status.sync.revision // "none")",
+      (.status.conditions[]? | "  condition \(.type): \(.message)"),
+      (.status.operationState | select(. != null) | "  last operation \(.phase): \(.message // "")"),
+      (.status.resources[]?
+        | select(.status != "Synced" or ((.health.status // "Healthy") != "Healthy"))
+        | "  \(.kind) \(.namespace // "-")/\(.name): \(.status // "Unknown") \(.health.status // "-") \(.health.message // "")")
+  ' || true
+
+echo
+kubectl get pods --all-namespaces --field-selector=status.phase!=Running,status.phase!=Succeeded --output wide || true
+kubectl get pods --all-namespaces --output json \
+  | jq -r '.items[] | . as $pod | .status.containerStatuses[]? | select(.ready | not)
+    | "\($pod.metadata.namespace)/\($pod.metadata.name) \(.name): \(.state | keys[0]) \(.state[] | .reason // "")"' || true
+
+echo
+kubectl get events --all-namespaces --sort-by=.lastTimestamp | tail -n 40 || true

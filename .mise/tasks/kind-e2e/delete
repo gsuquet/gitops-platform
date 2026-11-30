@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+#MISE description="Delete the kind cluster created by kind-e2e:create, with its Terraform root in the infra checkout"
+#MISE dir="{{config_root}}"
+#USAGE arg "<infra>" help="infra checkout (kind-e2e:infra)"
+#USAGE arg "<cluster>" help="Cluster name: clusters/<cluster>/ in infra"
+set -euo pipefail
+
+# shellcheck source=SCRIPTDIR/../_lib/common.sh
+source .mise/tasks/_lib/common.sh
+
+require terraform
+
+infra="$(path_from_the_caller_directory "${usage_infra:?}")"
+root="$infra/clusters/${usage_cluster:?}"
+
+[ -f "$root/terraform.tfstate" ] || fail "$root has no local state: no cluster to delete"
+TF_IN_AUTOMATION=true terraform -chdir="$root" destroy -input=false -auto-approve

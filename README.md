@@ -115,6 +115,12 @@ mise run provenance clusters/loc-kind-01/argo-cd
 title, secrets and typos always, and the workflow, shell, YAML, JSON, TOML and Renovate checks when their files change.
 Run the same checks on each commit with `pre-commit install --install-hooks`.
 
+[`kind-e2e.yml`](.github/workflows/kind-e2e.yml) tests a pull request that changes `clusters/loc-kind-01/` once its
+folders are rendered, as a check that is not required: it creates kind with infra's Terraform root at the
+`argo-cd/source` commit, serves the pull request head as `main` over `git://` with the Applications pointed at it,
+bootstraps with infra's `cluster:bootstrap`, waits until every Application is Synced and Healthy at that revision, and
+deletes the cluster. The `kind-e2e:*` tasks run the same steps locally.
+
 Use conventional commits and squash pull requests. Work is tracked in [infra issues](https://github.com/gsuquet/infra/issues).
 
 ## Additional documentation

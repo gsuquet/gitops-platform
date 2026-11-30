@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+#MISE description="Wait until every Application of the cluster's argo-cd-apps is Synced and Healthy at a revision, and fail with the ones that are not after a timeout"
+#MISE dir="{{config_root}}"
+#USAGE arg "<cluster>" help="Cluster name: clusters/<cluster>/"
+#USAGE arg "<revision>" help="Commit every Application must be synced to (kind-e2e:serve)"
+#USAGE flag "--timeout <seconds>" default="900" help="Seconds to wait"
+set -euo pipefail
+
+# shellcheck source=SCRIPTDIR/../_lib/common.sh
+source .mise/tasks/_lib/common.sh
+
+require kubectl yq jq
+
+cluster="${usage_cluster:?}"
+revision="${usage_revision:?}"
+timeout="${usage_timeout:?}"
+argocd_namespace=argocd
+
+expected_applications="$(yq -N 'select(.kind == "Application") | .metadata.name' "clusters/$cluster/argo-cd-apps"/*.yaml \
+  | jq -R . | jq -sc .)"
+[ "$expected_applications" != "[]" ] || fail "clusters/$cluster/argo-cd-apps renders no Application"
+log_info "Waiting up to ${timeout}s for $expected_applications to be Synced and Healthy at $revision"
+
+applications_not_synced_and_healthy() {
+  kubectl get applications --namespace "$argocd_namespace" --output json \
+    | jq -r --argjson expected "$expected_applications" --arg revision "$revision" '
+      (.items | map({key: .metadata.name, value: .}) | from_entries) as $applications
+      | $expected[]
+      | . as $name
+      | ($applications[$name] // {}) as $application
+      | {
+          name: $name,
+          sync: ($application.status.sync.status // "Missing"),
+          health: ($application.status.health.status // "Missing"),
+          revision: ($application.status.sync.revision // "none")
+        }
+      | select(.sync != "Synced" or .health != "Healthy" or .revision != $revision)
+      | "\(.name) \(.sync) \(.health) \(.revision)"'
+}
+
+deadline=$((SECONDS + timeout))
+not_ready="unknown"
+while [ "$SECONDS" -lt "$deadline" ]; do
+  if current="$(applications_not_synced_and_healthy)"; then
+    if [ -z "$current" ]; then
+      log_info "Every Application is Synced and Healthy at $revision after ${SECONDS}s"
+      exit 0
+    fi
+    [ "$current" = "$not_ready" ] || printf '%s\n' "$current" | sed 's/^/  waiting: /' >&2
+    not_ready="$current"
+  fi
+  sleep 10
+done
+
+while read -r name sync health synced_revision; do
+  log_error "Application $name is $sync and $health at $synced_revision"
+  [ "${GITHUB_ACTIONS:-}" != "true" ] \
+    || echo "::error title=kind-e2e::Application $name is $sync and $health at $synced_revision after ${timeout}s"
+done <<< "$not_ready"
+fail "Applications not Synced and Healthy at $revision after ${timeout}s"

@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+#MISE description="Print run=true when the pull request changes clusters/<cluster>/ and the render workflow has nothing left to commit there, as a key=value line for GITHUB_OUTPUT"
+#MISE dir="{{config_root}}"
+#USAGE arg "<cluster>" help="Cluster name: clusters/<cluster>/"
+#USAGE flag "--base <commit>" required=#true help="Base commit of the pull request"
+#USAGE flag "--head <commit>" required=#true help="Head commit of the pull request"
+set -euo pipefail
+
+# shellcheck source=SCRIPTDIR/../_lib/common.sh
+source .mise/tasks/_lib/common.sh
+
+require git mise
+
+cluster="${usage_cluster:?}"
+base="${usage_base:?}"
+head="${usage_head:?}"
+
+if [ -z "$(git diff --name-only --no-renames "$base...$head" -- "clusters/$cluster")" ]; then
+  log_info "The pull request changes nothing in clusters/$cluster"
+  echo "run=false"
+  exit 0
+fi
+
+mapfile -t unrendered_folders < <(mise run render:folders unrendered --base "$base" --head "$head" | grep -E "^clusters/$cluster/" || true)
+if [ "${#unrendered_folders[@]}" -gt 0 ]; then
+  mise run render:components "${unrendered_folders[@]}"
+  if [ -n "$(git status --porcelain --untracked-files=all -- "${unrendered_folders[@]}")" ]; then
+    git checkout --quiet -- "${unrendered_folders[@]}"
+    git clean --quiet -fd -- "${unrendered_folders[@]}"
+    log_info "The render workflow commits ${unrendered_folders[*]}: kind-e2e runs on its commit"
+    echo "run=false"
+    exit 0
+  fi
+fi
+
+log_info "The pull request changes clusters/$cluster and its folders match their render"
+echo "run=true"

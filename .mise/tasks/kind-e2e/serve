@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+#MISE description="Serve the tree of this checkout as gitops-platform main over git:// on the kind network, with the cluster's Applications and AppProjects pointed at it, and print repository=, url= and revision= lines for GITHUB_OUTPUT"
+#MISE dir="{{config_root}}"
+#USAGE arg "<cluster>" help="Cluster name: clusters/<cluster>/"
+#USAGE arg "<dir>" help="Directory for the served repository, missing or empty"
+set -euo pipefail
+
+# shellcheck source=SCRIPTDIR/../_lib/common.sh
+source .mise/tasks/_lib/common.sh
+
+require git docker yq
+
+upstream_url=https://github.com/gsuquet/gitops-platform.git
+cluster="${usage_cluster:?}"
+dir="$(path_from_the_caller_directory "${usage_dir:?}")"
+cluster_folder="clusters/$cluster"
+repository="$dir/gitops-platform"
+
+[ -d "$cluster_folder/argo-cd-apps" ] || fail "$cluster_folder/argo-cd-apps is missing: $cluster has no root Application"
+
+kind_network_gateway="$(docker network inspect kind --format '{{range .IPAM.Config}}{{println .Gateway}}{{end}}' \
+  | grep -E '^[0-9]+(\.[0-9]+){3}$' | head -n 1)" \
+  || fail "The docker network kind has no IPv4 gateway: create the cluster first (kind-e2e:create)"
+served_url="git://$kind_network_gateway/gitops-platform"
+source_commit="$(git rev-parse HEAD)"
+
+mkdir -p "$repository"
+git archive HEAD | tar -x -C "$repository"
+
+export UPSTREAM="$upstream_url" SERVED="$served_url"
+for manifest in "$repository/$cluster_folder/argo-cd-apps"/*.yaml; do
+  yq -i '
+    with(select(.kind == "Application" and .spec.source.repoURL == strenv(UPSTREAM));
+      .spec.source.repoURL = strenv(SERVED)) |
+    with(select(.kind == "AppProject");
+      (.spec.sourceRepos[] | select(. == strenv(UPSTREAM))) = strenv(SERVED))
+  ' "$manifest"
+done
+if grep -rlF "$upstream_url" "$repository/$cluster_folder" >&2; then
+  fail "These files of $cluster_folder still point at $upstream_url: Argo CD would converge to its main"
+fi
+
+git -C "$repository" init --quiet --initial-branch main
+git -C "$repository" add --all
+git -C "$repository" -c user.name=kind-e2e -c user.email=kind-e2e@localhost -c commit.gpgsign=false \
+  commit --quiet --message "test: serve $source_commit with the Applications of $cluster pointed at $served_url"
+revision="$(git -C "$repository" rev-parse HEAD)"
+
+git daemon --detach --reuseaddr --export-all \
+  --listen="$kind_network_gateway" --base-path="$dir" --pid-file="$dir/git-daemon.pid" "$dir"
+for _ in $(seq 1 10); do
+  if git ls-remote --exit-code "$served_url" refs/heads/main > /dev/null 2>&1; then
+    log_info "Serving $source_commit as $served_url main at $revision"
+    printf 'repository=%s\nurl=%s\nrevision=%s\n' "$repository" "$served_url" "$revision"
+    exit 0
+  fi
+  sleep 1
+done
+fail "git daemon does not serve $served_url"

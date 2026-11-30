@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+#MISE description="Check out gsuquet/infra at the commit of the cluster's argo-cd source file, install its terraform, kubectl and yq from its lockfile, and print their bin directories for GITHUB_PATH"
+#MISE dir="{{config_root}}"
+#USAGE arg "<cluster>" help="Cluster name: clusters/<cluster>/"
+#USAGE arg "<dir>" help="Directory to check infra out into, missing or empty"
+set -euo pipefail
+
+# shellcheck source=SCRIPTDIR/../_lib/common.sh
+source .mise/tasks/_lib/common.sh
+
+require git mise
+
+infra_repository=https://github.com/gsuquet/infra.git
+cluster="${usage_cluster:?}"
+infra="$(path_from_the_caller_directory "${usage_dir:?}")"
+source_file="clusters/$cluster/argo-cd/source"
+
+[ -f "$source_file" ] || fail "$source_file is missing: $cluster has no argo-cd to bootstrap"
+commit="$(tr -d '[:space:]' < "$source_file")"
+[[ "$commit" =~ ^[0-9a-f]{40}$ ]] || fail "$source_file must hold a full infra commit SHA, not '$commit'"
+
+log_info "Checking out $infra_repository at $commit, the source of $cluster/argo-cd"
+git init --quiet "$infra"
+git -C "$infra" fetch --quiet --depth 1 "$infra_repository" "$commit" >&2
+git -C "$infra" checkout --quiet --detach FETCH_HEAD >&2
+
+cd "$infra"
+export MISE_TRUSTED_CONFIG_PATHS="$infra"
+mise install --locked terraform kubectl yq >&2
+mise bin-paths terraform kubectl yq

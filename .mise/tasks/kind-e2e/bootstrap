@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+#MISE description="Bootstrap the cluster with infra's cluster:bootstrap, reading the served repository (kind-e2e:serve) in place of gitops-platform main"
+#MISE dir="{{config_root}}"
+#USAGE arg "<infra>" help="infra checkout (kind-e2e:infra)"
+#USAGE arg "<cluster>" help="Cluster name: clusters/<cluster>/"
+#USAGE arg "<repository>" help="Served repository (kind-e2e:serve)"
+set -euo pipefail
+
+# shellcheck source=SCRIPTDIR/../_lib/common.sh
+source .mise/tasks/_lib/common.sh
+
+require git mise
+
+upstream_url=https://github.com/gsuquet/gitops-platform.git
+infra="$(path_from_the_caller_directory "${usage_infra:?}")"
+cluster="${usage_cluster:?}"
+repository="$(path_from_the_caller_directory "${usage_repository:?}")"
+
+[ -d "$repository/.git" ] || fail "$repository is not a git repository: run kind-e2e:serve first"
+
+cd "$infra"
+GIT_CONFIG_COUNT=1 \
+  GIT_CONFIG_KEY_0="url.file://$repository.insteadOf" \
+  GIT_CONFIG_VALUE_0="$upstream_url" \
+  MISE_TRUSTED_CONFIG_PATHS="$infra" \
+  mise run cluster:bootstrap "$cluster"

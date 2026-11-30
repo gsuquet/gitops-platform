@@ -1,0 +1,102 @@
+---
+name: kind-e2e
+
+on:
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MISE_AUTO_INSTALL: "false"
+  CLUSTER: loc-kind-01
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  needed:
+    name: kind-e2e-needed
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      run: ${{ steps.needed.outputs.run }}
+    steps:
+      - name: Check out the pull request head with its history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install mise and jq
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          minimum_release_age: 3d
+          install_args: jq
+
+      - name: Run only when the pull request changes the cluster and its folders are rendered
+        id: needed
+        env:
+          PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}
+          PULL_REQUEST_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          mise run kind-e2e:needed "$CLUSTER" --base "$PULL_REQUEST_BASE" --head "$PULL_REQUEST_HEAD" \
+            | tee -a "$GITHUB_OUTPUT"
+
+  kind-e2e:
+    name: kind-e2e
+    needs: needed
+    if: needs.needed.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the pull request head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Install mise and jq
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          minimum_release_age: 3d
+          install_args: jq
+
+      - name: Check out infra at the commit of the argo-cd source file, with its terraform, kubectl and yq
+        run: mise run kind-e2e:infra "$CLUSTER" "$RUNNER_TEMP/infra" | tee -a "$GITHUB_PATH"
+
+      - name: Create the kind cluster with infra's Terraform root
+        id: create
+        run: mise run kind-e2e:create "$RUNNER_TEMP/infra" "$CLUSTER" | tee -a "$GITHUB_ENV"
+
+      - name: Serve the pull request head as gitops-platform main on the kind network
+        id: serve
+        run: mise run kind-e2e:serve "$CLUSTER" "$RUNNER_TEMP/served" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Bootstrap the cluster with infra's cluster:bootstrap from the served pull request head
+        env:
+          SERVED_REPOSITORY: ${{ steps.serve.outputs.repository }}
+        run: mise run kind-e2e:bootstrap "$RUNNER_TEMP/infra" "$CLUSTER" "$SERVED_REPOSITORY"
+
+      - name: Wait until every Application is Synced and Healthy at the served revision
+        env:
+          SERVED_REVISION: ${{ steps.serve.outputs.revision }}
+        run: mise run kind-e2e:wait "$CLUSTER" "$SERVED_REVISION" --timeout 900
+
+      - name: Print the Applications and resources that are not Synced and Healthy
+        if: failure() && steps.create.outcome == 'success'
+        run: mise run kind-e2e:diagnose
+
+      - name: Delete the kind cluster
+        if: always() && steps.create.outcome != 'skipped'
+        run: mise run kind-e2e:delete "$RUNNER_TEMP/infra" "$CLUSTER"

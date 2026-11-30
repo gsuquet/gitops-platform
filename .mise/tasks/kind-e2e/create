@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+#MISE description="Create a kind cluster with its Terraform root in an infra checkout, and print its kubeconfig as a KUBECONFIG= line for GITHUB_ENV"
+#MISE dir="{{config_root}}"
+#USAGE arg "<infra>" help="infra checkout (kind-e2e:infra)"
+#USAGE arg "<cluster>" help="Cluster name: clusters/<cluster>/ in infra, with target kind"
+set -euo pipefail
+
+# shellcheck source=SCRIPTDIR/../_lib/common.sh
+source .mise/tasks/_lib/common.sh
+
+require terraform yq docker
+
+infra="$(path_from_the_caller_directory "${usage_infra:?}")"
+cluster="${usage_cluster:?}"
+root="$infra/clusters/$cluster"
+cluster_file="$infra/gitops/clusters/$cluster/cluster.yaml"
+
+[ -f "$root/main.tf" ] || fail "$root is not a cluster root"
+[ -f "$cluster_file" ] || fail "$cluster_file is missing"
+[ "$(yq '.target' "$cluster_file")" = "kind" ] || fail "$cluster is not a kind cluster: only a throwaway kind cluster is created here"
+
+export TF_IN_AUTOMATION=true
+terraform -chdir="$root" init -input=false >&2
+terraform -chdir="$root" apply -input=false -auto-approve >&2
+
+kubeconfig="$(terraform -chdir="$root" output -raw kubeconfig_path)"
+case "$kubeconfig" in
+  /*) ;;
+  *) kubeconfig="$root/$kubeconfig" ;;
+esac
+[ -f "$kubeconfig" ] || fail "kubeconfig $kubeconfig does not exist"
+echo "KUBECONFIG=$kubeconfig"
