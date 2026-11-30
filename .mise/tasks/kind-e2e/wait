@@ -37,10 +37,11 @@ applications_not_synced_and_healthy() {
           name: $name,
           sync: ($application.status.sync.status // "Missing"),
           health: ($application.status.health.status // "Missing"),
-          revision: ($application.status.sync.revision // "none")
+          revision: ($application.status.sync.revision // "none"),
+          operation: ($application.status.operationState // {} | "\(.phase // "-"): \(.message // "" | gsub("\n"; " ") | .[0:200])")
         }
       | select(.sync != "Synced" or .health != "Healthy" or .revision != $revision)
-      | "\(.name) \(.sync) \(.health) \(.revision)"'
+      | "\(.name) \(.sync) \(.health) \(.revision) \(.operation)"'
 }
 
 deadline=$((SECONDS + timeout))
@@ -57,8 +58,8 @@ while [ "$SECONDS" -lt "$deadline" ]; do
   sleep 10
 done
 
-while read -r name sync health synced_revision; do
-  log_error "Application $name is $sync and $health at $synced_revision"
+while read -r name sync health synced_revision operation; do
+  log_error "Application $name is $sync and $health at $synced_revision, last operation $operation"
   [ "${GITHUB_ACTIONS:-}" != "true" ] \
     || echo "::error title=kind-e2e::Application $name is $sync and $health at $synced_revision after ${timeout}s"
 done <<< "$not_ready"
