@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Check out gsuquet/infra at the commit of the cluster's argo-cd source file, install its terraform, kubectl and yq from its lockfile, and print their bin directories for GITHUB_PATH"
+#MISE description="Check out gsuquet/infra at the commit of the cluster's argo-cd source file, install its terraform, kubectl and yq from its lockfile"
 #MISE dir="{{config_root}}"
 #USAGE arg "<cluster>" help="Cluster name: clusters/<cluster>/"
 #USAGE arg "<dir>" help="Directory to check infra out into, missing or empty"
@@ -26,5 +26,4 @@ git -C "$infra" checkout --quiet --detach FETCH_HEAD >&2
 
 cd "$infra"
 export MISE_TRUSTED_CONFIG_PATHS="$infra"
-mise install --locked terraform kubectl yq >&2
-mise bin-paths terraform kubectl yq
+mise install --locked terraform kubectl yq

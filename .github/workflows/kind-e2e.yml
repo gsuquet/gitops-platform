@@ -73,7 +73,7 @@ jobs:
           install_args: jq
 
       - name: Check out infra at the commit of the argo-cd source file, with its terraform, kubectl and yq
-        run: mise run kind-e2e:infra "$CLUSTER" "$RUNNER_TEMP/infra" | tee -a "$GITHUB_PATH"
+        run: mise run kind-e2e:infra "$CLUSTER" "$RUNNER_TEMP/infra"
 
       - name: Create the kind cluster with infra's Terraform root
         id: create
@@ -81,7 +81,7 @@ jobs:
 
       - name: Serve the pull request head as gitops-platform main on the kind network
         id: serve
-        run: mise run kind-e2e:serve "$CLUSTER" "$RUNNER_TEMP/served" | tee -a "$GITHUB_OUTPUT"
+        run: mise run kind-e2e:serve "$RUNNER_TEMP/infra" "$CLUSTER" "$RUNNER_TEMP/served" | tee -a "$GITHUB_OUTPUT"
 
       - name: Bootstrap the cluster with infra's cluster:bootstrap from the served pull request head
         env:
@@ -91,11 +91,11 @@ jobs:
       - name: Wait until every Application is Synced and Healthy at the served revision
         env:
           SERVED_REVISION: ${{ steps.serve.outputs.revision }}
-        run: mise run kind-e2e:wait "$CLUSTER" "$SERVED_REVISION" --timeout 900
+        run: mise run kind-e2e:wait "$RUNNER_TEMP/infra" "$CLUSTER" "$SERVED_REVISION" --timeout 900
 
       - name: Print the Applications and resources that are not Synced and Healthy
         if: failure() && steps.create.outcome == 'success'
-        run: mise run kind-e2e:diagnose
+        run: mise run kind-e2e:diagnose "$RUNNER_TEMP/infra"
 
       - name: Delete the kind cluster
         if: always() && steps.create.outcome != 'skipped'

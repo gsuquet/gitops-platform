@@ -7,10 +7,13 @@ set -euo pipefail
 
 # shellcheck source=SCRIPTDIR/../_lib/common.sh
 source .mise/tasks/_lib/common.sh
-
-require terraform yq docker
+# shellcheck source=SCRIPTDIR/../_lib/kind-e2e.sh
+source .mise/tasks/_lib/kind-e2e.sh
 
 infra="$(path_from_the_caller_directory "${usage_infra:?}")"
+use_the_tools_of_infra "$infra"
+require terraform yq docker
+
 cluster="${usage_cluster:?}"
 root="$infra/clusters/$cluster"
 cluster_file="$infra/gitops/clusters/$cluster/cluster.yaml"

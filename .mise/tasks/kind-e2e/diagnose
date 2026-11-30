@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 #MISE description="Print the Applications, the status of their resources that are not Synced and Healthy, the pods that are not running and the latest events"
 #MISE dir="{{config_root}}"
+#USAGE arg "<infra>" help="infra checkout (kind-e2e:infra)"
 set -euo pipefail
 
 # shellcheck source=SCRIPTDIR/../_lib/common.sh
 source .mise/tasks/_lib/common.sh
+# shellcheck source=SCRIPTDIR/../_lib/kind-e2e.sh
+source .mise/tasks/_lib/kind-e2e.sh
 
+infra="$(path_from_the_caller_directory "${usage_infra:?}")"
+use_the_tools_of_infra "$infra"
 require kubectl jq
 
 argocd_namespace=argocd

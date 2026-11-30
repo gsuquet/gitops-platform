@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Wait until every Application of the cluster's argo-cd-apps is Synced and Healthy at a revision, and fail with the ones that are not after a timeout"
 #MISE dir="{{config_root}}"
+#USAGE arg "<infra>" help="infra checkout (kind-e2e:infra)"
 #USAGE arg "<cluster>" help="Cluster name: clusters/<cluster>/"
 #USAGE arg "<revision>" help="Commit every Application must be synced to (kind-e2e:serve)"
 #USAGE flag "--timeout <seconds>" default="900" help="Seconds to wait"
@@ -8,7 +9,11 @@ set -euo pipefail
 
 # shellcheck source=SCRIPTDIR/../_lib/common.sh
 source .mise/tasks/_lib/common.sh
+# shellcheck source=SCRIPTDIR/../_lib/kind-e2e.sh
+source .mise/tasks/_lib/kind-e2e.sh
 
+infra="$(path_from_the_caller_directory "${usage_infra:?}")"
+use_the_tools_of_infra "$infra"
 require kubectl yq jq
 
 cluster="${usage_cluster:?}"

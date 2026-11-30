@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
 #MISE description="Serve the tree of this checkout as gitops-platform main over git:// on the kind network, with the cluster's Applications and AppProjects pointed at it, and print repository=, url= and revision= lines for GITHUB_OUTPUT"
 #MISE dir="{{config_root}}"
+#USAGE arg "<infra>" help="infra checkout (kind-e2e:infra)"
 #USAGE arg "<cluster>" help="Cluster name: clusters/<cluster>/"
 #USAGE arg "<dir>" help="Directory for the served repository, missing or empty"
 set -euo pipefail
 
 # shellcheck source=SCRIPTDIR/../_lib/common.sh
 source .mise/tasks/_lib/common.sh
+# shellcheck source=SCRIPTDIR/../_lib/kind-e2e.sh
+source .mise/tasks/_lib/kind-e2e.sh
 
+infra="$(path_from_the_caller_directory "${usage_infra:?}")"
+use_the_tools_of_infra "$infra"
 require git docker yq
 
 upstream_url=https://github.com/gsuquet/gitops-platform.git
