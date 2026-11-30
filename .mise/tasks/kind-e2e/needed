@@ -21,7 +21,10 @@ if [ -z "$(git diff --name-only --no-renames "$base...$head" -- "clusters/$clust
   exit 0
 fi
 
-mapfile -t unrendered_folders < <(mise run render:folders unrendered --base "$base" --head "$head" | grep -E "^clusters/$cluster/" || true)
+unrendered_folders=()
+while IFS= read -r folder; do
+  unrendered_folders+=("$folder")
+done < <(mise run render:folders unrendered --base "$base" --head "$head" | grep -E "^clusters/$cluster/" || true)
 if [ "${#unrendered_folders[@]}" -gt 0 ]; then
   mise run render:components "${unrendered_folders[@]}"
   if [ -n "$(git status --porcelain --untracked-files=all -- "${unrendered_folders[@]}")" ]; then
