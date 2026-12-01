@@ -2,7 +2,7 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "commitBodyTable": true,
   "configMigration": true,
-  "description": "Renovate config for the gitops-platform repo. Every dependency is pinned exactly (mise tools with their lock files, GitHub Actions by commit SHA with a version comment). Rendered clusters/ folders change only through their source files, and mise alone writes .mise/locks/, so Renovate ignores both. Nothing merges itself: no CI is a required status check yet.",
+  "description": "Renovate config for the gitops-platform repo. Every dependency is pinned exactly (mise tools with their lock files, GitHub Actions by commit SHA with a version comment). Rendered clusters/ folders change only through their source files, and mise alone writes .mise/locks/, so Renovate ignores both. Nothing merges itself: a person merges each PR once the required checks pass.",
   "extends": [
     "config:best-practices",
     "helpers:pinGitHubActionDigestsToSemver",
