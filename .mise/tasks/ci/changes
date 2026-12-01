@@ -38,6 +38,7 @@ needs_check() {
 }
 
 needs_check json_toml '\.(json|toml)$'
+needs_check lock '^\.mise/tasks/lint/lock$'
 needs_check renovate '^(\.github/renovate\.json|\.mise/tasks/lint/renovate)$'
 needs_check shell '^(\.mise/tasks/|\.editorconfig$)'
 needs_check workflows '^(\.github/workflows/|\.mise/tasks/lint/actions$)'
