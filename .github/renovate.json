@@ -35,7 +35,7 @@
       ]
     },
     {
-      "description": "Dev tools (mise tools, GitHub Actions): one weekly PR. TODO: automerge once CI is a required status check",
+      "description": "Dev tools (mise tools, GitHub Actions): one weekly PR. Patch and minor updates squash-merge themselves through GitHub auto-merge once the required checks pass",
       "groupName": "dev tools",
       "groupSlug": "dev-tools",
       "matchManagers": [
@@ -43,6 +43,19 @@
         "github-actions"
       ],
       "semanticCommitScope": "tools"
+    },
+    {
+      "automerge": true,
+      "automergeStrategy": "squash",
+      "description": "Dev tools automerge: patch and minor only. A grouped PR automerges only if every update in it does, and majors get their own PR",
+      "matchManagers": [
+        "mise",
+        "github-actions"
+      ],
+      "matchUpdateTypes": [
+        "patch",
+        "minor"
+      ]
     },
     {
       "description": "Lock file maintenance PRs use the lock scope",
