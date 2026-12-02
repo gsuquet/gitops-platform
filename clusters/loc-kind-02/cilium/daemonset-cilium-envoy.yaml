@@ -22,6 +22,8 @@ spec:
   template:
     metadata:
       annotations:
+        # ensure pods roll when configmap updates
+        cilium.io/cilium-envoy-configmap-checksum: "0a2d504c968f3c7b2aabdeca89ed4a954deff949ca6a9a31579cdc691ae6d773"
       labels:
         k8s-app: cilium-envoy
         name: cilium-envoy
@@ -91,6 +93,12 @@ spec:
               value: "loc-kind-02-control-plane"
             - name: KUBERNETES_SERVICE_PORT
               value: "6443"
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 50m
+              memory: 64Mi
           ports:
             - name: envoy-metrics
               containerPort: 9964

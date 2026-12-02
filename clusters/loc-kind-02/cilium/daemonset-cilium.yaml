@@ -21,6 +21,8 @@ spec:
   template:
     metadata:
       annotations:
+        # ensure pods roll when configmap updates
+        cilium.io/cilium-configmap-checksum: "7611cf98d0e19ae687e83d84f36dc0eafb2ab5487724ddff18f8a04203f71ff8"
         kubectl.kubernetes.io/default-container: cilium-agent
       labels:
         k8s-app: cilium
@@ -138,6 +140,12 @@ spec:
               exec:
                 command:
                   - /cni-uninstall.sh
+          resources:
+            limits:
+              memory: 1Gi
+            requests:
+              cpu: 100m
+              memory: 256Mi
           ports:
             - name: health
               containerPort: 9879
@@ -213,6 +221,12 @@ spec:
         - name: config
           image: "quay.io/cilium/cilium:v1.20.5@sha256:aa72499f075ad729947ea91b026218aceba24f1a8e4534bf36b8368c7c561526"
           imagePullPolicy: IfNotPresent
+          resources:
+            limits:
+              memory: 128Mi
+            requests:
+              cpu: 10m
+              memory: 32Mi
           command:
             - cilium-dbg
             - build-config
@@ -252,6 +266,12 @@ spec:
               value: /run/cilium/cgroupv2
             - name: BIN_PATH
               value: /opt/cni/bin
+          resources:
+            limits:
+              memory: 128Mi
+            requests:
+              cpu: 10m
+              memory: 32Mi
           command:
             - bash
             - -ec
@@ -284,6 +304,12 @@ spec:
         - name: apply-sysctl-overwrites
           image: "quay.io/cilium/cilium:v1.20.5@sha256:aa72499f075ad729947ea91b026218aceba24f1a8e4534bf36b8368c7c561526"
           imagePullPolicy: IfNotPresent
+          resources:
+            limits:
+              memory: 128Mi
+            requests:
+              cpu: 10m
+              memory: 32Mi
           env:
             - name: BIN_PATH
               value: /opt/cni/bin
@@ -322,6 +348,12 @@ spec:
         - name: mount-bpf-fs
           image: "quay.io/cilium/cilium:v1.20.5@sha256:aa72499f075ad729947ea91b026218aceba24f1a8e4534bf36b8368c7c561526"
           imagePullPolicy: IfNotPresent
+          resources:
+            limits:
+              memory: 128Mi
+            requests:
+              cpu: 10m
+              memory: 32Mi
           args:
             - 'mount | grep "/sys/fs/bpf type bpf" || mount -t bpf bpf /sys/fs/bpf'
           command:
@@ -384,7 +416,13 @@ spec:
               mountPath: /run/cilium/cgroupv2
               mountPropagation: HostToContainer
             - name: cilium-run
-              mountPath: /var/run/cilium # wait-for-kube-proxy
+              mountPath: /var/run/cilium
+          resources:
+            limits:
+              memory: 128Mi
+            requests:
+              cpu: 10m
+              memory: 32Mi # wait-for-kube-proxy
         # Install the CNI binaries in an InitContainer so we don't have a writable host mount in the agent
         - name: install-cni-binaries
           image: "quay.io/cilium/cilium:v1.20.5@sha256:aa72499f075ad729947ea91b026218aceba24f1a8e4534bf36b8368c7c561526"
@@ -393,11 +431,10 @@ spec:
             - "/install-plugin.sh"
           resources:
             limits:
-              cpu: 1
-              memory: 1Gi
+              memory: 128Mi
             requests:
-              cpu: 100m
-              memory: 10Mi
+              cpu: 10m
+              memory: 16Mi
           securityContext:
             seLinuxOptions:
               level: s0
