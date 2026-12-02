@@ -31,6 +31,8 @@ spec:
   template:
     metadata:
       annotations:
+        # ensure pods roll when configmap updates
+        cilium.io/cilium-configmap-checksum: "b86cfc2a387ebb33b15a3bd06dc42098599d39381d4bfcc2df13b7df55595b75"
         prometheus.io/port: "9963"
         prometheus.io/scrape: "true"
       labels:
@@ -104,6 +106,12 @@ spec:
             - name: cilium-config-path
               mountPath: /tmp/cilium/config-map
               readOnly: true
+          resources:
+            limits:
+              memory: 256Mi
+            requests:
+              cpu: 20m
+              memory: 64Mi
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

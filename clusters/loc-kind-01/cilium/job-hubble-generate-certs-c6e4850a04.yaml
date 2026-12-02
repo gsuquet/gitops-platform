@@ -3,7 +3,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: hubble-generate-certs-5bebfce3b5
+  name: hubble-generate-certs-c6e4850a04
   namespace: kube-system
   labels:
     k8s-app: hubble-generate-certs
@@ -28,6 +28,12 @@ spec:
               drop:
                 - ALL
             allowPrivilegeEscalation: false
+          resources:
+            limits:
+              memory: 128Mi
+            requests:
+              cpu: 10m
+              memory: 32Mi
           command:
             - "/usr/bin/cilium-certgen"
           # Because this is executed as a job, we pass the values as command
