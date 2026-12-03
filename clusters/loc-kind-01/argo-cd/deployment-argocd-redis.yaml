@@ -6,7 +6,7 @@ metadata:
   name: argocd-redis
   namespace: argocd
   labels:
-    helm.sh/chart: argo-cd-10.19.1
+    helm.sh/chart: argo-cd-10.20.0
     app.kubernetes.io/name: argocd-redis
     app.kubernetes.io/instance: argo-cd
     app.kubernetes.io/component: redis
@@ -34,9 +34,10 @@ spec:
         runAsUser: 999
         seccompProfile:
           type: RuntimeDefault
+      priorityClassName: platform-critical
       terminationGracePeriodSeconds: 30
       serviceAccountName: default
-      automountServiceAccountToken: true
+      automountServiceAccountToken: false
       containers:
         - name: redis
           image: ecr-public.aws.com/docker/library/redis:8.6.4-alpine
@@ -57,7 +58,12 @@ spec:
             - name: redis
               containerPort: 6379
               protocol: TCP
-          resources: {}
+          resources:
+            limits:
+              memory: 256Mi
+            requests:
+              cpu: 10m
+              memory: 32Mi
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
