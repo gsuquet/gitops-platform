@@ -6,7 +6,7 @@ metadata:
   name: argocd-applicationset-controller
   namespace: argocd
   labels:
-    helm.sh/chart: argo-cd-10.19.1
+    helm.sh/chart: argo-cd-10.20.0
     app.kubernetes.io/name: argocd-applicationset-controller
     app.kubernetes.io/instance: argo-cd
     app.kubernetes.io/component: applicationset-controller
@@ -35,6 +35,7 @@ spec:
       securityContext:
         seccompProfile:
           type: RuntimeDefault
+      priorityClassName: platform-critical
       terminationGracePeriodSeconds: 30
       serviceAccountName: argocd-applicationset-controller
       automountServiceAccountToken: true
@@ -266,7 +267,12 @@ spec:
             - name: webhook
               containerPort: 7000
               protocol: TCP
-          resources: {}
+          resources:
+            limits:
+              memory: 256Mi
+            requests:
+              cpu: 10m
+              memory: 64Mi
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

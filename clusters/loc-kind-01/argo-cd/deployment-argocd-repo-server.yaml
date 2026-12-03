@@ -6,7 +6,7 @@ metadata:
   name: argocd-repo-server
   namespace: argocd
   labels:
-    helm.sh/chart: argo-cd-10.19.1
+    helm.sh/chart: argo-cd-10.20.0
     app.kubernetes.io/name: argocd-repo-server
     app.kubernetes.io/instance: argo-cd
     app.kubernetes.io/component: repo-server
@@ -36,9 +36,10 @@ spec:
       securityContext:
         seccompProfile:
           type: RuntimeDefault
+      priorityClassName: platform-critical
       terminationGracePeriodSeconds: 30
       serviceAccountName: argocd-repo-server
-      automountServiceAccountToken: true
+      automountServiceAccountToken: false
       containers:
         - name: repo-server
           image: quay.io/argoproj/argocd:v3.6.3
@@ -386,7 +387,12 @@ spec:
             timeoutSeconds: 1
             successThreshold: 1
             failureThreshold: 3
-          resources: {}
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 20m
+              memory: 64Mi
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -405,7 +411,12 @@ spec:
           image: quay.io/argoproj/argocd:v3.6.3
           imagePullPolicy: IfNotPresent
           name: copyutil
-          resources: {}
+          resources:
+            limits:
+              memory: 64Mi
+            requests:
+              cpu: 10m
+              memory: 16Mi
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
