@@ -25,7 +25,7 @@ spec:
     metadata:
       annotations:
         checksum/cmd-params: d670c78a65230d62459f390e4b7884beb37e64e9420aa7ee0d80c4016adc69e4
-        checksum/cm: 79ae39215c41065ea9bc6abf76a04ab2fc532a6f869f0ca8a85d236d7143e05d
+        checksum/cm: 4c6a1c534c8fbe0745fa423b3cada0e0658c224484832ff25d68e1d4e43fcc74
       labels:
         app.kubernetes.io/component: application-controller
         app.kubernetes.io/instance: argo-cd
@@ -37,6 +37,7 @@ spec:
       securityContext:
         seccompProfile:
           type: RuntimeDefault
+      priorityClassName: platform-critical
       terminationGracePeriodSeconds: 30
       serviceAccountName: argocd-application-controller
       automountServiceAccountToken: true
@@ -391,7 +392,12 @@ spec:
             timeoutSeconds: 1
             successThreshold: 1
             failureThreshold: 3
-          resources: {}
+          resources:
+            limits:
+              memory: 1Gi
+            requests:
+              cpu: 100m
+              memory: 256Mi
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -425,6 +431,15 @@ spec:
                 topologyKey: kubernetes.io/hostname
       nodeSelector:
         kubernetes.io/os: linux
+      topologySpreadConstraints:
+        - maxSkew: 1
+          nodeTaintsPolicy: Honor
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: argocd-application-controller
+              app.kubernetes.io/instance: argo-cd
       volumes:
         - name: argocd-home
           emptyDir: {}

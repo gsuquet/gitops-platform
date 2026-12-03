@@ -34,6 +34,7 @@ spec:
         runAsUser: 999
         seccompProfile:
           type: RuntimeDefault
+      priorityClassName: platform-critical
       terminationGracePeriodSeconds: 30
       serviceAccountName: default
       automountServiceAccountToken: false
@@ -57,7 +58,12 @@ spec:
             - name: redis
               containerPort: 6379
               protocol: TCP
-          resources: {}
+          resources:
+            limits:
+              memory: 256Mi
+            requests:
+              cpu: 10m
+              memory: 32Mi
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -78,6 +84,14 @@ spec:
                   matchLabels:
                     app.kubernetes.io/name: argocd-redis
                 topologyKey: kubernetes.io/hostname
+      topologySpreadConstraints:
+        - maxSkew: 1
+          nodeTaintsPolicy: Honor
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: argocd-redis
       volumes:
         - name: health
           configMap:
