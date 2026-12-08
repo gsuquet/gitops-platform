@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Render each folder in place from gsuquet/infra at the commit of its source file, with infra's own render and tools, after checking that every source commit is on infra main"
+#MISE description="Render each folder in place from gsuquet/infra at the commit of its source file, with infra's own render and tools, after checking that every source commit is on infra main. The render reads the gitops/ folder of that commit when it has one, its root otherwise"
 #MISE dir="{{config_root}}"
 #USAGE arg "[folder]..." help="clusters/<cluster>/<component> folders to render (none: nothing to do)" var=#true
 set -euo pipefail
@@ -52,6 +52,14 @@ infra_checkout_with_its_tools_at() {
   printf '%s\n' "$checkout"
 }
 
+gitops_tree_of_the_infra_checkout() {
+  if [ -d "$1/gitops/clusters" ]; then
+    printf '%s\n' "$1/gitops"
+  else
+    printf '%s\n' "$1"
+  fi
+}
+
 infra_main_history="$work/infra-main.git"
 fetch_the_commit_history_of_infra_main
 for folder in "$@"; do
@@ -65,7 +73,7 @@ for folder in "$@"; do
   commit="$(commit_named_by_the_source_file_of "$folder")"
   infra="$(infra_checkout_with_its_tools_at "$commit")"
   (cd "$infra" && MISE_TRUSTED_CONFIG_PATHS="$infra" mise run manifests:render \
-    --source "$infra/gitops" \
+    --source "$(gitops_tree_of_the_infra_checkout "$infra")" \
     --commit "$commit" \
     --cluster "$(basename "$(dirname "$folder")")" \
     --component "$(basename "$folder")" \
