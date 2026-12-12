@@ -22,7 +22,7 @@ spec:
     metadata:
       annotations:
         # ensure pods roll when configmap updates
-        cilium.io/cilium-configmap-checksum: "b86cfc2a387ebb33b15a3bd06dc42098599d39381d4bfcc2df13b7df55595b75"
+        cilium.io/cilium-configmap-checksum: "10a9eda21dfda14eaef220d621f707b7eb5e741e97dc54f6ffe81bbcdc713160"
         kubectl.kubernetes.io/default-container: cilium-agent
       labels:
         k8s-app: cilium
