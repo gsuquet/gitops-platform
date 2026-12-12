@@ -31,7 +31,7 @@ Before using gitops-platform, ensure you have:
 Get started with gitops-platform by reading which infra commit a component runs:
 
 ```sh
-cat clusters/loc-kind-01/argo-cd/source
+cat clusters/kind-loc-01/argo-cd/source
 ```
 
 ### Install gitops-platform
@@ -64,7 +64,7 @@ cat clusters/loc-kind-01/argo-cd/source
    default its tip (`--to <commit>` picks another one, `--dry-run` prints the branch and the commit only):
 
     ```sh
-    mise run promote loc-kind-01 argo-cd
+    mise run promote kind-loc-01 argo-cd
     ```
 
 2. Wait for the bot commit. The `render` workflow renders the component from infra at that commit and commits the
@@ -107,8 +107,8 @@ files:
 
 ```sh
 mise install
-mise run render:components clusters/loc-kind-01/argo-cd
-mise run provenance clusters/loc-kind-01/argo-cd
+mise run render:components clusters/kind-loc-01/argo-cd
+mise run provenance clusters/kind-loc-01/argo-cd
 ```
 
 [`ci.yml`](.github/workflows/ci.yml) and [`pr-title.yml`](.github/workflows/pr-title.yml) check every pull request:
