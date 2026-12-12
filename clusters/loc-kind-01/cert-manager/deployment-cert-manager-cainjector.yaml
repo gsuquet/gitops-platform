@@ -37,6 +37,7 @@ spec:
     spec:
       serviceAccountName: cert-manager-cainjector
       enableServiceLinks: false
+      priorityClassName: "platform-critical"
       securityContext:
         runAsNonRoot: true
         seccompProfile:
@@ -63,5 +64,11 @@ spec:
               drop:
                 - ALL
             readOnlyRootFilesystem: true
+          resources:
+            limits:
+              memory: 256Mi
+            requests:
+              cpu: 10m
+              memory: 64Mi
       nodeSelector:
         kubernetes.io/os: "linux"

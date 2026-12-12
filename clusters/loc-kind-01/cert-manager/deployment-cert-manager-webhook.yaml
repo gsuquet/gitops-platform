@@ -37,6 +37,7 @@ spec:
     spec:
       serviceAccountName: cert-manager-webhook
       enableServiceLinks: false
+      priorityClassName: "platform-critical"
       securityContext:
         runAsNonRoot: true
         seccompProfile:
@@ -94,5 +95,11 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.namespace
+          resources:
+            limits:
+              memory: 128Mi
+            requests:
+              cpu: 10m
+              memory: 32Mi
       nodeSelector:
         kubernetes.io/os: "linux"
