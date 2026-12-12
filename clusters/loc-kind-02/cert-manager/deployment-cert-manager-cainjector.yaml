@@ -14,7 +14,7 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: cert-manager-v1.21.3
 spec:
-  replicas: 1
+  replicas: 2
   selector:
     matchLabels:
       app.kubernetes.io/name: cainjector
@@ -37,6 +37,7 @@ spec:
     spec:
       serviceAccountName: cert-manager-cainjector
       enableServiceLinks: false
+      priorityClassName: "platform-critical"
       securityContext:
         runAsNonRoot: true
         seccompProfile:
@@ -63,5 +64,22 @@ spec:
               drop:
                 - ALL
             readOnlyRootFilesystem: true
+          resources:
+            limits:
+              memory: 256Mi
+            requests:
+              cpu: 10m
+              memory: 64Mi
       nodeSelector:
         kubernetes.io/os: "linux"
+      topologySpreadConstraints:
+        - labelSelector:
+            matchLabels:
+              app.kubernetes.io/component: cainjector
+              app.kubernetes.io/instance: cert-manager
+          matchLabelKeys:
+            - pod-template-hash
+          maxSkew: 1
+          nodeTaintsPolicy: Honor
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
