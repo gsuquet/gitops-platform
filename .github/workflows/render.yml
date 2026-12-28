@@ -39,7 +39,7 @@ jobs:
           fetch-depth: 0
 
       - name: Install mise and jq
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           minimum_release_age: 3d
           install_args: jq
@@ -89,7 +89,7 @@ jobs:
           fetch-depth: 0
 
       - name: Install mise and jq
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           minimum_release_age: 3d
           install_args: jq
@@ -171,7 +171,7 @@ jobs:
           fetch-depth: 0
 
       - name: Install mise and jq
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           minimum_release_age: 3d
           install_args: jq
