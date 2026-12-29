@@ -3,6 +3,8 @@ name: pr-title
 
 on:
   pull_request:
+    branches:
+      - main
     types: [opened, edited, reopened, synchronize]
 
 permissions: {}
@@ -31,6 +33,7 @@ jobs:
       - name: Install node npm:@commitlint/cli
         uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
+          cache: false
           minimum_release_age: 3d
           install_args: node npm:@commitlint/cli
 
