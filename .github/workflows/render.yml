@@ -3,6 +3,8 @@ name: render
 
 on:
   pull_request:
+    branches:
+      - main
   push:
     branches:
       - main
@@ -41,15 +43,15 @@ jobs:
       - name: Install mise and jq
         uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
+          cache: false
           minimum_release_age: 3d
           install_args: jq
 
       - name: Render the components whose source file changed since their last render, from infra at that commit
         env:
-          PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}
           PULL_REQUEST_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          mise run render:folders unrendered --base "$PULL_REQUEST_BASE" --head "$PULL_REQUEST_HEAD" \
+          mise run render:folders unrendered --base origin/main --head "$PULL_REQUEST_HEAD" \
             | tee "$RUNNER_TEMP/unrendered-components"
           mapfile -t folders < "$RUNNER_TEMP/unrendered-components"
           mise run render:components "${folders[@]}"
@@ -88,18 +90,21 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
+      - name: Take everything outside clusters/ from main, so the pull request does not choose the scripts that check it
+        run: git restore --source origin/main --staged --worktree -- . ':(exclude)clusters'
+
       - name: Install mise and jq
         uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
+          cache: false
           minimum_release_age: 3d
           install_args: jq
 
       - name: List the folders the render may change, from the pull request alone
         env:
-          PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}
           PULL_REQUEST_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          mise run render:folders unrendered --base "$PULL_REQUEST_BASE" --head "$PULL_REQUEST_HEAD" \
+          mise run render:folders unrendered --base origin/main --head "$PULL_REQUEST_HEAD" \
             | tee "$RUNNER_TEMP/unrendered-components"
           while IFS= read -r folder; do
             printf '%s at %s\n' "$folder" "$(tr -d '[:space:]' < "$folder/source")"
@@ -156,8 +161,6 @@ jobs:
 
   provenance:
     name: provenance
-    needs: [render, commit]
-    if: ${{ !cancelled() && needs.commit.result != 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -170,19 +173,23 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
+      - name: Take everything outside clusters/ from main, so the pull request does not choose the scripts that check it
+        if: github.event_name == 'pull_request'
+        run: git restore --source origin/main --staged --worktree -- . ':(exclude)clusters'
+
       - name: Install mise and jq
         uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
+          cache: false
           minimum_release_age: 3d
           install_args: jq
 
       - name: List the components changed by the pull request
         if: github.event_name == 'pull_request'
         env:
-          PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}
           PULL_REQUEST_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          mise run render:folders changed --base "$PULL_REQUEST_BASE" --head "$PULL_REQUEST_HEAD" \
+          mise run render:folders changed --base origin/main --head "$PULL_REQUEST_HEAD" \
             | tee "$RUNNER_TEMP/components-to-check"
 
       - name: List every component

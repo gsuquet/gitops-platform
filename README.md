@@ -69,8 +69,9 @@ cat clusters/kind-loc-01/argo-cd/source
 
 2. Wait for the bot commit. The `render` workflow renders the component from infra at that commit and commits the
    result onto the branch, signed by GitHub and authored by `gsuquet-gitops-platform[bot]`. It renders a folder only
-   while its `source` file is the folder's last change, so its run on the bot commit commits nothing. The render and
-   `provenance` fail when the `source` commit is not on infra `main`.
+   while its `source` file is the folder's last change, so its run on the bot commit commits nothing. `provenance` is
+   red until the bot commit: it always runs, with the scripts and tools of `main`, whatever the pull request changes
+   outside `clusters/`. The render and `provenance` fail when the `source` commit is not on infra `main`.
 
     ```mermaid
     sequenceDiagram
@@ -96,6 +97,8 @@ cat clusters/kind-loc-01/argo-cd/source
 |---|---|
 | `provenance` fails after a hand edit of a rendered file | Revert the edit, or change `source` again so the bot renders the folder anew. |
 | A pull request from a fork gets no bot commit | Commit the render yourself: from infra at the `source` commit, run `mise run manifests:render --cluster <cluster> --component <component> --out <this repository>`. |
+| `provenance` fails because no render proves a file | Only `clusters/<cluster>/<component>/` holds files. Remove the file, or render it in infra. |
+| A change of the render scripts is not used by `provenance` | It runs the scripts of `main`: they are used after the merge, which checks every folder. |
 | The `commit` job fails with paths outside the folders | The render changed files outside the folders whose `source` changed: fix the render in infra. |
 
 ## Contributing guidelines
