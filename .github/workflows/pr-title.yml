@@ -15,7 +15,6 @@ concurrency:
 
 env:
   MISE_AUTO_INSTALL: "false"
-  MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
 
 jobs:
   title:

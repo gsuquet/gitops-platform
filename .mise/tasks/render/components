@@ -29,31 +29,27 @@ commit_named_by_the_source_file_of() {
   printf '%s\n' "$commit"
 }
 
-fetch_the_commit_history_of_infra_main() {
-  log_info "Fetching the commit history of $infra_repository $infra_branch"
-  git init --quiet --bare "$infra_main_history"
-  git -C "$infra_main_history" remote add origin "$infra_repository"
-  git -C "$infra_main_history" fetch --quiet --filter=tree:0 origin "refs/heads/$infra_branch:refs/heads/$infra_branch" >&2
+clone_infra_main() {
+  log_info "Cloning $infra_repository $infra_branch"
+  git clone --quiet --bare --single-branch --branch "$infra_branch" "$infra_repository" "$infra_main" >&2
 }
 
 is_on_infra_main() {
-  git -C "$infra_main_history" merge-base --is-ancestor "$1" "$infra_branch" 2> /dev/null
+  git -C "$infra_main" merge-base --is-ancestor "$1" "$infra_branch" 2> /dev/null
 }
 
 infra_checkout_with_its_tools_at() {
   local commit="$1" checkout="$work/infra-$1"
   if [ ! -d "$checkout" ]; then
-    log_info "Checking out $infra_repository at $commit"
-    git init --quiet "$checkout"
-    git -C "$checkout" fetch --quiet --depth 1 "$infra_repository" "$commit" >&2
-    git -C "$checkout" checkout --quiet --detach FETCH_HEAD >&2
+    log_info "Checking out infra at $commit"
+    git -C "$infra_main" worktree add --quiet --detach "$checkout" "$commit" >&2
     (cd "$checkout" && MISE_TRUSTED_CONFIG_PATHS="$checkout" mise install --locked helm yq) >&2
   fi
   printf '%s\n' "$checkout"
 }
 
-infra_main_history="$work/infra-main.git"
-fetch_the_commit_history_of_infra_main
+infra_main="$work/infra-main.git"
+clone_infra_main
 for folder in "$@"; do
   is_a_component_folder "$folder" || fail "'$folder' is not a clusters/<cluster>/<component> folder"
   commit="$(commit_named_by_the_source_file_of "$folder")"

@@ -24,9 +24,10 @@ fi
 existing_folders_only() {
   local folder
   while IFS= read -r folder; do
-    [ -d "$folder" ] && printf '%s\n' "$folder"
+    if [ -d "$folder" ]; then
+      printf '%s\n' "$folder"
+    fi
   done
-  return 0
 }
 
 component_files_changed_in_the_pull_request() {
@@ -44,7 +45,6 @@ last_change_of_each_folder_is_its_source_file() {
       printf '%s\n' "$folder"
     fi
   done
-  return 0
 }
 
 case "$selection" in

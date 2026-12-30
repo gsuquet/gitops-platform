@@ -9,7 +9,7 @@ source .mise/tasks/_lib/common.sh
 
 require git jq
 
-output="$(path_from_the_caller_directory "${usage_output:?}")"
+output="${usage_output:?}"
 
 git add --all -- clusters
 

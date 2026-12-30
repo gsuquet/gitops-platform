@@ -28,10 +28,3 @@ is_a_component_folder() {
 is_a_component_file() {
   [[ "$1" =~ ^clusters/[^/]+/[^/]+/. && ! "$1" =~ [[:cntrl:]] ]]
 }
-
-path_from_the_caller_directory() {
-  case "$1" in
-    /*) printf '%s\n' "$1" ;;
-    *) printf '%s\n' "${MISE_ORIGINAL_CWD:-$PWD}/$1" ;;
-  esac
-}
