@@ -1,3 +1,8 @@
+<picture>
+  <source srcset="assets/logo/gitops-platform-dark.svg" media="(prefers-color-scheme: dark)">
+  <img src="assets/logo/gitops-platform-light.svg" alt="The gitops-platform logo: stairs with a light at the top" width="96" height="96">
+</picture>
+
 # gitops-platform
 
 <https://github.com/gsuquet/gitops-platform>, owned by [Gabriel Suquet](https://github.com/gsuquet).
