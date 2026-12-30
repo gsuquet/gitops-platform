@@ -17,7 +17,6 @@ concurrency:
 
 env:
   MISE_AUTO_INSTALL: "false"
-  MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
 
 defaults:
   run:
@@ -48,7 +47,7 @@ jobs:
         id: detect
         env:
           MERGE_COMMIT_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
-        run: .mise/tasks/ci/changes --base "$MERGE_COMMIT_BASE" | tee -a "$GITHUB_OUTPUT"
+        run: .mise/tasks/ci/changes "$MERGE_COMMIT_BASE" | tee -a "$GITHUB_OUTPUT"
 
   secrets:
     name: secrets
@@ -70,18 +69,11 @@ jobs:
           minimum_release_age: 3d
           install_args: betterleaks
 
-      - name: Scan the pull request commits for secrets
-        if: github.event_name == 'pull_request'
+      - name: Scan the pull request commits or the pushed commits for secrets
         env:
-          PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}
-          PULL_REQUEST_HEAD: ${{ github.event.pull_request.head.sha }}
-        run: betterleaks git --log-opts "-m $PULL_REQUEST_BASE..$PULL_REQUEST_HEAD" --redact --no-banner .
-
-      - name: Scan the pushed commits for secrets
-        if: github.event_name == 'push'
-        env:
-          BEFORE: ${{ github.event.before }}
-        run: betterleaks git --log-opts "-m $BEFORE..HEAD" --redact --no-banner .
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: betterleaks git --log-opts "-m $BASE..$HEAD" --redact --no-banner .
 
   typos:
     name: typos

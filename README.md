@@ -103,14 +103,12 @@ cat clusters/kind-loc-01/argo-cd/source
 
 ## Contributing guidelines
 
-[`render.yml`](.github/workflows/render.yml) holds the workflow; every step runs a mise task of
-[`.mise/tasks/`](.mise/tasks/), with the tools pinned in [`.mise/config.toml`](.mise/config.toml) and its lockfile.
-`mise tasks` lists them with what each does. To render one folder locally and check it against the committed
-files:
+[`render.yml`](.github/workflows/render.yml) holds the workflow. It runs mise tasks of [`.mise/tasks/`](.mise/tasks/),
+with the tools pinned in [`.mise/config.toml`](.mise/config.toml) and its lockfile. `mise tasks` lists them with what
+each does. To render one folder locally and compare it with the committed files:
 
 ```sh
 mise install
-mise run render:components clusters/kind-loc-01/argo-cd
 mise run provenance clusters/kind-loc-01/argo-cd
 ```
 

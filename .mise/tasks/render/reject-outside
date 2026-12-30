@@ -10,8 +10,8 @@ source .mise/tasks/_lib/common.sh
 
 require jq
 
-allowed_folders="$(path_from_the_caller_directory "${usage_allowed_folders:?}")"
-file_changes="$(path_from_the_caller_directory "${usage_file_changes:?}")"
+allowed_folders="${usage_allowed_folders:?}"
+file_changes="${usage_file_changes:?}"
 
 rejected="$(jq -r --rawfile allowed_folders "$allowed_folders" '
   ($allowed_folders | split("\n") | map(select(length > 0) | . + "/")) as $allowed_prefixes

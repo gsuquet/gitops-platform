@@ -12,11 +12,7 @@ failures=0
 
 actionlint || failures=$((failures + 1))
 
-if [ -n "${GH_TOKEN:-}" ]; then
-  zizmor .github/workflows || failures=$((failures + 1))
-else
-  zizmor --offline .github/workflows || failures=$((failures + 1))
-fi
+zizmor .github/workflows || failures=$((failures + 1))
 
 remote_uses="$(grep -nE '^[[:space:]-]*uses:' .github/workflows/*.y*ml | grep -vE 'uses:[[:space:]]*(\./|docker://)' || true)"
 sha_pinned_with_version='uses:[[:space:]]*[^@[:space:]]+@[0-9a-f]{40}[[:space:]]+#[[:space:]]*v?[0-9]+(\.[0-9]+)*([[:space:]]|$)'

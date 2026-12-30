@@ -1,22 +1,10 @@
 #!/usr/bin/env bash
 #MISE description="Print the CI checks that the changed files outside clusters/ need, as key=value lines for GITHUB_OUTPUT"
 #MISE dir="{{config_root}}"
-#USAGE flag "--base <rev>" help="Files changed between this revision and HEAD (default or empty: every tracked file)"
+#USAGE arg "[base]" help="Files changed between this revision and HEAD (default or empty: every tracked file)"
 set -euo pipefail
 
-base=""
-while [ "$#" -gt 0 ]; do
-  case "$1" in
-    --base)
-      base="${2:-}"
-      shift 2
-      ;;
-    *)
-      printf 'unknown argument: %s\n' "$1" >&2
-      exit 2
-      ;;
-  esac
-done
+base="${1:-}"
 
 if [ -n "$base" ]; then
   changed="$(git -c core.quotePath=false diff --name-only --no-renames "$base" HEAD)"
